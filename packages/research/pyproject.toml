@@ -1,0 +1,26 @@
+[project]
+name = "omie-research"
+version = "0.1.0"
+description = "OMIE asset catalogue and research-view composition -- Phase 5"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "omie-core",
+    "omie-gold",
+    # For EventStudyConfig only: the page reports the engine's own window
+    # requirements rather than hardcoding a number that could drift.
+    "omie-eventstudy",
+]
+
+[tool.uv.sources]
+omie-core = { workspace = true }
+omie-gold = { workspace = true }
+omie-eventstudy = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/research"]

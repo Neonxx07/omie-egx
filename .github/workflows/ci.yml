@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-typecheck-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+      - run: uv python install 3.11
+      - run: uv sync --all-packages
+      - name: pytest (incl. tests/leakage once it exists)
+        run: uv run pytest
+      - name: mypy --strict (packages/core)
+        run: uv run mypy
+
+  license-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+      - run: uv python install 3.11
+      - run: uv sync --all-packages
+      # Allowlist, fail-closed. Replaces a `pip-licenses --fail-on=...`
+      # denylist that passed peewee's UNKNOWN metadata and would have passed
+      # any GPL spelling it did not enumerate. See tools/license_gate.py and
+      # ADR 0033.
+      - name: Licence gate (allowlist, fail-closed)
+        run: uv run python tools/license_gate.py

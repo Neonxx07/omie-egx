@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t('new_plan') }}{% if sig %} · {{ sig.ticker }} {{ sig.setup }}{% endif %}</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if limits.is_placeholder %}<p class="muted">{{ t('placeholder_limits') }}</p>{% endif %}
+<form method="post" action="/plans">
+  <input type="hidden" name="token" value="{{ csrf }}">
+  <input type="hidden" name="signal_id" value="{{ sig.id if sig else '' }}">
+  <label>ISIN</label><input name="isin" value="{{ sig.isin if sig else '' }}" required>
+  <label>Ticker</label><input name="ticker" value="{{ sig.ticker if sig else '' }}" required>
+  <label>{{ t('direction') }}</label><select name="direction"><option {% if sig and sig.direction == 'BUY' %}selected{% endif %}>BUY</option><option {% if sig and sig.direction == 'SELL' %}selected{% endif %}>SELL</option></select>
+  <label>{{ t('entry') }}</label><input name="entry" type="number" step="any" value="{{ sig.entry if sig and sig.entry else '' }}" required>
+  <label>{{ t('stop') }}</label><input name="stop" type="number" step="any" value="{{ sig.stop if sig and sig.stop else '' }}" required>
+  <label>{{ t('target') }}</label><input name="target" type="number" step="any" value="{{ sig.target if sig and sig.target else '' }}" required>
+  <label>Note</label><input name="note">
+  <button>{{ t('save_plan') }}</button>
+</form>
+{% endblock %}

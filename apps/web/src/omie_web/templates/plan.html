@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ plan.ticker }} · {{ plan.direction }}{% if sig %} · <a href="/signals/{{ sig.id }}">{{ sig.setup }}</a>{% else %} · {{ t('manual') }}{% endif %}</h2>
+<table>
+  <tr><th>{{ t('entry') }}</th><td class="num">{{ '%.3f' % plan.entry }}</td></tr>
+  <tr><th>{{ t('stop') }}</th><td class="num">{{ '%.3f' % plan.stop }}</td></tr>
+  <tr><th>{{ t('target') }}</th><td class="num">{{ '%.3f' % plan.target }}</td></tr>
+  <tr><th>{{ t('shares') }}</th><td class="num">{{ plan.shares }}</td></tr>
+  <tr><th>{{ t('max_loss') }}</th><td class="num">{{ '%.2f' % plan.max_loss }}</td></tr>
+  <tr><th>{{ t('position_value') }}</th><td class="num">{{ '%.2f' % plan.position_value }}</td></tr>
+  <tr><th>{{ t('binding') }}</th><td>{{ plan.binding_limit }}{% if plan.limits_snapshot.placeholder %} · <span class="muted">{{ t('placeholder_limits') }}</span>{% endif %}</td></tr>
+</table>
+{% if plan.shares > 0 %}<form method="post" action="/plans/{{ plan.id }}/open"><input type="hidden" name="token" value="{{ csrf }}"><button>{{ t('open_paper') }}</button></form>{% endif %}
+{% if trades %}<p><a href="/journal">{{ t('nav_journal') }}</a> (<span class="num">{{ trades | length }}</span>)</p>{% endif %}
+{% endblock %}

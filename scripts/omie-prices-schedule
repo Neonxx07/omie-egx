@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Install (or remove) the launchd agent that loads end-of-day prices (D1, ADR 0057) and
+# records the forward journal (C5) hourly from 18:45 to 09:45 and at login, so a capture
+# that succeeds late is still journalled on time. Cheap when nothing is new.
+#
+#   scripts/omie-prices-schedule install
+#   scripts/omie-prices-schedule status
+#   scripts/omie-prices-schedule run-now
+#   scripts/omie-prices-schedule uninstall
+#
+# Like the Eye it reads the repository, so it uses the same interpreter, which needs Full
+# Disk Access once (already granted for the Eye).
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+label="com.omie.prices.nightly"
+plist="$HOME/Library/LaunchAgents/$label.plist"
+stage="$HOME/Library/Application Support/OMIE"
+action="${1:-status}"
+at="${2:-18:15}"
+hour="${at%%:*}"; minute="${at##*:}"
+
+case "$action" in
+  install)
+    py="$(sed -n 's/^home = //p' "$here/.venv/pyvenv.cfg")/python3"
+    [ -x "$py" ] || { echo "the virtual environment's interpreter was not found: $py" >&2; exit 2; }
+    py="$(realpath "$py")"   # TCC grants attach to the real file, not to a symlink
+    site="$(ls -d "$here"/.venv/lib/python3.*/site-packages | head -n 1)"
+    code="import os, runpy, site, sys; os.chdir('$here'); site.addsitedir('$site'); \
+sys.argv = ['omie_nightly_prices']; runpy.run_path('$here/tools/omie_nightly_prices.py', run_name='__main__')"
+    mkdir -p "$HOME/Library/LaunchAgents" "$stage/logs"
+    cat > "$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>WorkingDirectory</key><string>$stage</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$py</string>
+    <string>-c</string>
+    <string>$code</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <array>
+$(for h in 18 19 20 21 22 23 0 1 2 3 4 5 6 7 8 9; do
+    printf '    <dict><key>Hour</key><integer>%d</integer><key>Minute</key><integer>45</integer></dict>\n' "$h"
+  done)
+  </array>
+  <key>StandardOutPath</key><string>$stage/logs/prices.out.log</string>
+  <key>StandardErrorPath</key><string>$stage/logs/prices.err.log</string>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+</dict>
+</plist>
+PLIST
+    plutil -lint "$plist" >/dev/null
+    launchctl unload "$plist" 2>/dev/null || true
+    launchctl load "$plist"
+    echo "installed: $label runs hourly 18:45-09:45 and at login"
+    echo "  ONE-TIME STEP: System Settings → Privacy & Security → Full Disk Access → + → add:"
+    echo "    $py"
+    echo "  then test with: scripts/omie-prices-schedule run-now"
+    echo "  logs: $stage/logs/prices.{out,err}.log"
+    ;;
+  uninstall)
+    launchctl unload "$plist" 2>/dev/null || true
+    rm -f "$plist"
+    echo "removed: $label (the journal and briefs are left in place)"
+    ;;
+  run-now)
+    launchctl kickstart -k "gui/$(id -u)/$label"
+    echo "triggered $label — see $stage/logs/prices.out.log"
+    ;;
+  status)
+    if [ -f "$plist" ]; then
+      launchctl list | grep "$label" || echo "  loaded: no"
+      echo "last run:"
+      grep -E "^== |RESULT:|Forward journal:|already ran" "$stage/logs/prices.out.log" 2>/dev/null | tail -n 4 \
+        | sed 's/^/  /' || echo "  (never)"
+      if [ -s "$stage/logs/prices.err.log" ]; then
+        echo "stderr:"; tail -n 5 "$stage/logs/prices.err.log" | sed 's/^/  /'
+      fi
+    else
+      echo "not installed. run: scripts/omie-prices-schedule install"
+    fi
+    ;;
+  *)
+    echo "usage: $0 {install [HH:MM]|status|run-now|uninstall}" >&2; exit 2;;
+esac

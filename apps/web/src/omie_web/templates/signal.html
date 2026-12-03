@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ sig.ticker }} · {{ sig.setup }} · {{ sig.direction }} <span class="tag {{ sig.status }}">{{ t(sig.status) }}</span></h2>
+<p class="muted"><span class="num">{{ sig.isin }}</span> · <span class="num">{{ sig.as_of }}</span> · {{ run.engine }}</p>
+<h3>{{ t('evidence') }}</h3>
+<table>
+  <tr><th>{{ t('worked') }}</th><td class="num">{{ sig.wins }}/{{ sig.occurrences }} {{ t('occurrences') }}{% if sig.hit_rate is not none %} ({{ '%.0f' % (sig.hit_rate * 100) }}%){% endif %}</td></tr>
+  <tr><th>{{ t('ci') }}</th><td class="num">{{ '%.0f' % (sig.ci_low * 100) }}% – {{ '%.0f' % (sig.ci_high * 100) }}%</td></tr>
+  <tr><th>{{ t('base_rate') }}</th><td class="num">{% if sig.base_rate is not none %}{{ '%.0f' % (sig.base_rate * 100) }}%{% endif %} · {{ sig.horizon }} {{ t('horizon') }}</td></tr>
+  <tr><th>{{ t('q_value') }}</th><td class="num">{{ '%.3f' % sig.q_value }} (p {{ '%.3f' % sig.p_value }}, {{ sig.family_size }} {{ t('pairs_tested') }})</td></tr>
+  <tr><th>{{ t('median') }}</th><td class="num">{% if sig.median_return is not none %}{{ '%.1f' % (sig.median_return * 100) }}%{% endif %}</td></tr>
+  <tr><th>{{ t('period') }}</th><td class="num">{{ sig.first_date }} → {{ sig.last_date }}</td></tr>
+  <tr><th>{{ t('excluded') }}</th><td class="num">{{ sig.excluded_quarantine }}</td></tr>
+  <tr><th>{{ t('inputs') }}</th><td>{{ sig.inputs | join(' · ') }}</td></tr>
+</table>
+{% if sig.caveats %}<h3>{{ t('caveats') }}</h3><ul>{% for c in sig.caveats %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+<h3>{{ t('suggested_plan') }}</h3>
+{% if sig.entry %}<p class="num">{{ t('entry') }} {{ '%.3f' % sig.entry }} · {{ t('stop') }} {{ '%.3f' % sig.stop }} · {{ t('target') }} {{ '%.3f' % sig.target }}</p>{% else %}<p class="muted">{{ t('no_plan') }}</p>{% endif %}
+<p><a href="/plans/new?signal_id={{ sig.id }}">{{ t('build_plan') }}</a></p>
+{% endblock %}

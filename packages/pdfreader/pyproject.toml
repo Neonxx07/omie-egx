@@ -1,0 +1,37 @@
+[project]
+name = "omie-pdf-reader"
+version = "0.1.0"
+description = "Deterministic, provenance-tracked PDF extraction. No AI, no network."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    # pdfplumber (MIT) covers every role the brief assigned to PyMuPDF: page
+    # text, per-page char/image inspection, document metadata, and raster
+    # rendering for OCR (via pypdfium2, BSD-3-Clause/Apache-2.0).
+    #
+    # PyMuPDF is deliberately NOT used. It is dual-licensed AGPL-3.0 or
+    # commercial; this project is Apache-2.0 and tools/license_gate.py rejects
+    # any "gpl" substring, fail-closed. See README.md.
+    "pdfplumber>=0.11",
+]
+
+[project.optional-dependencies]
+# OCR is opt-in. pytesseract is Apache-2.0, but it also needs the tesseract
+# binary and its `ara` language pack, which pip cannot install. Declaring it
+# as an extra keeps the base install working on a machine without them.
+ocr = ["pytesseract>=0.3"]
+# RapidOCR (Apache-2.0) on onnxruntime (MIT): the route that read 8 of 17
+# English scanned balance sheets in the 2026-11-01 pilot, where Tesseract read
+# no Arabic-Indic digits (docs/research/financial-data/extraction_pilot_results.md).
+# English/Latin model only: its Arabic recogniser needs python-bidi (LGPL),
+# which the licence gate rejects pending an owner decision. Model weights are
+# Apache-2.0 PP-OCR files fetched by rapidocr on first use, SHA-256 pinned.
+ocr-rapid = ["rapidocr==3.10.0", "onnxruntime==1.31.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pdf_reader"]

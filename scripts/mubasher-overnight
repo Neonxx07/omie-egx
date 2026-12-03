@@ -1,0 +1,64 @@
+#!/bin/zsh
+# Overnight Mubasher capture in the owner's own Brave profile, headless.
+# Runs the statements capture (25 companies, 30 s apart), and once that has
+# nothing left (or a run saves nothing new), the overview capture; after every capture run all three loaders run.
+# Waits 20 minutes and repeats until both pages say "Nothing to visit", at most
+# MAX_RUNS times. A blocked page is logged and skipped; only a setup failure
+# (e.g. Brave not reachable) ends the night early.
+#
+#   caffeinate -i nohup scripts/mubasher-overnight &
+#
+# Log: egx_data/logs/mubasher_overnight_YYYY-MM-DD.log
+
+cd "${0:A:h}/.." || exit 1
+mkdir -p egx_data/logs
+LOG="egx_data/logs/mubasher_overnight_$(date +%F).log"
+BRAVE="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+GAP_SECONDS=1200
+MAX_RUNS=12
+
+say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+load() {
+  .venv/bin/python tools/omie_mubasher_load_api.py >> "$LOG" 2>&1
+  .venv/bin/python tools/omie_mubasher_load_daily.py >> "$LOG" 2>&1
+  .venv/bin/python tools/omie_mubasher_load_quarterly.py >> "$LOG" 2>&1
+}
+
+# Device rule (AGENTS.md "Device and speed"): never leave a browser behind, stay low priority.
+trap 'pkill -f brave_profile' EXIT INT TERM
+renice -n 10 $$ >/dev/null 2>&1
+pkill -f brave_profile; sleep 4
+nice -n 10 "$BRAVE" --headless=new --remote-debugging-port=9222 \
+  --user-data-dir="$PWD/egx_data/brave_profile" >/dev/null 2>&1 &
+sleep 10
+say "started headless Brave"
+
+for run in $(seq 1 $MAX_RUNS); do
+  say "run $run: capture statements"
+  OUT=$(.venv/bin/python tools/omie_mubasher_capture.py run --brave --page statements </dev/null 2>&1)
+  code=$?
+  echo "$OUT" >> "$LOG"
+  say "run $run: load"
+  load
+  if [ $code -ne 0 ]; then say "STOPPED (exit $code): setup failure, see above"; break; fi
+
+  # Statements are done when nothing is left, or when a run saves nothing new
+  # (the companies left have no statements on Mubasher: retrying them is pointless).
+  if echo "$OUT" | grep -qE "Nothing to visit|saved 0 file"; then
+    say "run $run: capture overview"
+    OUT=$(.venv/bin/python tools/omie_mubasher_capture.py run --brave --page overview </dev/null 2>&1)
+    code=$?
+    echo "$OUT" >> "$LOG"
+    say "run $run: load"
+    load
+    if [ $code -ne 0 ]; then say "STOPPED (exit $code): setup failure, see above"; break; fi
+    if echo "$OUT" | grep -q "Nothing to visit"; then say "DONE: every company captured"; break; fi
+  fi
+
+  say "run $run finished; waiting $GAP_SECONDS s"
+  sleep $GAP_SECONDS
+done
+
+pkill -f brave_profile
+say "closed headless Brave"

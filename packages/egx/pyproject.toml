@@ -1,0 +1,39 @@
+[project]
+name = "omie-egx"
+version = "0.1.0"
+description = "OMIE EGX market data acquisition (EODHD) -- Phase 4a"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "omie-core",
+    "requests>=2.31",
+    # Second, independent price source. Apache-2.0. Accesses an
+    # undocumented Yahoo endpoint -- terms position recorded in
+    # docs/data-sources/yahoo.md and materially weaker than EODHD's.
+    "yfinance>=0.2",
+    # Scraping toolkit (owner 2026-11-17, ADR 0056). BSD-3-Clause. Plain HTTP,
+    # browser and stealth fetchers; see egxdata.scrape for the bounded wrapper.
+    "scrapling[fetchers]==0.5.1",
+    # TradingView historical bars, the data source of egxpy (MIT). Not on PyPI;
+    # pinned to a commit. Wrapped with bounded timeouts in egxdata.tradingview.
+    "tvdatafeed",
+]
+
+[project.scripts]
+omie-data = "egxdata.cli:main"
+
+[tool.uv.sources]
+omie-core = { workspace = true }
+tvdatafeed = { git = "https://github.com/rongardF/tvdatafeed.git", rev = "e6f6aaa7de439ac6e454d9b26d2760ded8dc4923" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# The importable module is `egxdata`, not `egx`. An unrelated package named
+# `egx` exists on PyPI (evaluated and rejected in docs/data-sources/egx.md);
+# claiming that module name would collide with it in any environment where
+# someone had installed both.
+[tool.hatch.build.targets.wheel]
+packages = ["src/egxdata"]

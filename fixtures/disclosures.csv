@@ -1,0 +1,21 @@
+id,ticker,disclosure_date,disclosure_time_eet,event_type,scheduled,title_en,source
+D001,COMI,2025-02-13,10:30,regular_dividend,True,COMI regular dividend notice (fixture),fixture:hand-entered
+D002,HRHO,2025-02-26,11:15,regular_dividend,True,HRHO regular dividend notice (fixture),fixture:hand-entered
+D003,SWDY,2025-03-07,16:45,regular_dividend,True,SWDY regular dividend notice (fixture),fixture:hand-entered
+D004,TMGH,2025-03-18,09:45,guidance_increase,True,TMGH guidance increase notice (fixture),fixture:hand-entered
+D005,EAST,2025-03-29,13:20,new_contract,False,EAST new contract notice (fixture),fixture:hand-entered
+D006,COMI,2025-04-05,17:30,stock_repurchase,False,COMI stock repurchase notice (fixture),fixture:hand-entered
+D007,HRHO,2025-04-14,10:05,stock_split,False,HRHO stock split notice (fixture),fixture:hand-entered
+D008,SWDY,2025-04-07,20:00,special_dividend,False,SWDY special dividend notice (fixture),fixture:hand-entered
+D009,TMGH,2025-04-16,12:00,dividend_increase,False,TMGH dividend increase notice (fixture),fixture:hand-entered
+D010,EAST,2025-04-25,14:10,dividend_cut,False,EAST dividend cut notice (fixture),fixture:hand-entered
+D011,COMI,2025-05-02,11:40,capital_increase,False,COMI capital increase notice (fixture),fixture:hand-entered
+D012,HRHO,2025-05-13,16:05,debt_restructuring,False,HRHO debt restructuring notice (fixture),fixture:hand-entered
+D013,SWDY,2025-05-22,10:50,ceo_resignation,False,SWDY ceo resignation notice (fixture),fixture:hand-entered
+D014,TMGH,2025-06-01,13:55,regulatory_approval,False,TMGH regulatory approval notice (fixture),fixture:hand-entered
+D015,EAST,2025-06-07,09:00,free_float_change,False,EAST free float change notice (fixture),fixture:hand-entered
+D016,COMI,2025-06-21,15:30,related_party_transaction,False,COMI related party transaction notice (fixture),fixture:hand-entered
+D017,HRHO,2025-07-04,11:20,acquisition,False,HRHO acquisition notice (fixture),fixture:hand-entered
+D018,SWDY,2025-07-17,12:45,new_contract,False,SWDY new contract notice (fixture),fixture:hand-entered
+D019,TMGH,2025-07-23,10:15,regular_dividend,True,TMGH regular dividend notice (fixture),fixture:hand-entered
+D020,EAST,2025-07-28,18:00,state_divestment,False,EAST state divestment notice (fixture),fixture:hand-entered

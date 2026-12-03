@@ -1,0 +1,96 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# Credentials. Never commit a key.
+# NOTE: .env is ignored as a backstop, not as the supported mechanism. The
+# supported store is the OS keyring (see core/credentials.py and
+# docs/data-sources/eodhd.md). Do not add a homemade encrypted-.env layer:
+# the decryption secret would live on the same machine, which is ceremony
+# rather than protection.
+.env
+.env.*
+!.env.example
+*.key
+secrets.toml
+.streamlit/secrets.toml
+*.egg-info/
+dist/
+build/
+.DS_Store
+uv.lock.tmp
+*.duckdb
+# Backups and sidecars of a store (e.g. omie_egx.duckdb.pre-adr0047, .wal) hold
+# market data too.
+*.duckdb.*
+data/
+
+# ---------------------------------------------------------------- EGX data
+# Collected EGX responses and everything derived from them. Never committed:
+# ADR 0026 records that EGX's terms prohibit redistribution, and the project
+# ships code that acquires data rather than the data itself. The warehouse is
+# rebuildable from the raw JSON, and the raw JSON is the operator's copy.
+egx_data/
+
+# Browser automation artifacts. These can contain cookies, storage state and
+# full request headers from an authenticated session.
+egx_recording/
+*_trace.zip
+storage_state*.json
+
+# ------------------------------------------------- Browser sessions & secrets
+# A browser profile was once zipped into discovery artifacts by accident. These
+# directories hold Cookies, "Login Data" and "Local State" — a live session for
+# whatever account was used. Nothing here may ever be committed or exported.
+#
+# .mubasher_chromium_profile/ was found untracked-but-stageable on 2026-09-23
+# (71 MB, with Cookies and Login Data present). It had never been committed.
+.mubasher_chromium_profile/
+browser_profile/
+chromium_profile/
+*_chromium_profile/
+*_browser_profile/
+storage_state/
+cookies/
+auth/
+secrets/
+*.session
+
+# Discovery export archives. mubasher_discovery.zip (21 MB, 987 files) was
+# found on 2026-09-23 containing browser_profile/ with Cookies, "Login Data",
+# "Local State", Session Storage and IndexedDB for community-en.mubasher.info
+# — the §5 incident, still on disk. Never commit an export archive; verify its
+# contents before sharing one.
+mubasher_discovery.zip
+*_discovery.zip
+discovery_artifacts*.zip
+
+# curl/libcurl cookie jars.
+*.cookies
+egx.cookies
+
+# ------------------------------------------- Loose exploratory captures at root
+# The Phase-0 discovery work left ~70 probe scripts and raw response captures in
+# the repository root. The .json/.txt ones hold EGX BFF response bodies, which
+# ADR 0026 prohibits redistributing, so they must never be committed. The .py
+# probes are superseded by tools/mubasher_discovery/ and packages/egx.
+# Kept on disk as the operator's own evidence; ignored by git.
+/egx_*.json
+/egx_*.txt
+/egx_*.py
+/beta_response_*.txt
+/beta_egx_probe.py
+/cib_8.json
+/comi.html
+/fwry.html
+/mubasher_*.txt
+/mubasher_*.log
+/egx_chart_probe/
+/analyze_egx_recording.py
+/capture_egx_bff.py
+/egx.cookies
+/find_egx_routes.py
+/probe_cib_chart.py

@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Install (or remove) the launchd agent that runs the daily EGX capture.
+#
+#   scripts/omie-schedule install    [HH:MM]   default 17:30 local
+#   scripts/omie-schedule status
+#   scripts/omie-schedule run-now
+#   scripts/omie-schedule uninstall
+#
+# launchd rather than cron: it runs a missed job when the machine next wakes,
+# which cron does not. The capture needs no credential, so the job never
+# prompts and never hangs on a keychain unlock.
+#
+# ---------------------------------------------------------------------------
+# Why the job does not run from this repository
+#
+# macOS TCC protects ~/Documents, and a launchd job is not the Terminal: it
+# could not execute .venv/bin/omie-warehouse there at all ("Operation not
+# permitted"), and a *read* of ~/Documents from launchd HANGS rather than
+# failing, waiting on a consent dialog nobody can see.
+#
+# Because the capture path is stdlib-only, it does not need the repo at all.
+# `install` copies four small modules to ~/Library/Application Support/OMIE,
+# which TCC does not protect, and the job runs entirely from there. Captures
+# land in that staging warehouse; pull them in with:
+#
+#     omie-warehouse daily --import-staged
+#
+# Nothing is bypassed — the job stops asking for access it never needed.
+# ---------------------------------------------------------------------------
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+label="com.omie.egx.daily"
+plist="$HOME/Library/LaunchAgents/$label.plist"
+stage="$HOME/Library/Application Support/OMIE"
+action="${1:-status}"
+at="${2:-17:30}"
+hour="${at%%:*}"; minute="${at##*:}"
+
+python_bin() {
+  # The interpreter must also live outside ~/Documents, so the repo venv is
+  # not usable. Prefer the uv-managed interpreter; fall back to any python3
+  # on PATH that is not inside the repository.
+  local candidate
+  for candidate in "$HOME"/.local/share/uv/python/cpython-3.1[1-9]*/bin/python3.1[1-9]; do
+    [ -x "$candidate" ] && { echo "$candidate"; return 0; }
+  done
+  candidate="$(command -v python3 || true)"
+  case "$candidate" in
+    "$here"/*|"") echo "" ;;
+    *) echo "$candidate" ;;
+  esac
+}
+
+case "$action" in
+  install)
+    py="$(python_bin)"
+    if [ -z "$py" ]; then
+      echo "no interpreter outside the repository was found." >&2
+      echo "install one (e.g. 'uv python install 3.11') and re-run." >&2
+      exit 2
+    fi
+
+    # Stage the capture runtime. This also verifies it is importable with no
+    # third-party package present, which is the property the job depends on.
+    "$here/.venv/bin/python" -c "
+from pathlib import Path
+from warehouse.staging import stage_runtime
+entry = stage_runtime(Path('$here/packages/warehouse/src/warehouse'))
+print(f'  runtime staged: {entry}')
+"
+    "$py" -c "
+import sys; sys.path.insert(0, '$stage/runtime')
+import warehouse.daily, warehouse.egx_http, warehouse.layout
+print('  staged runtime imports cleanly on', sys.version.split()[0])
+"
+
+    mkdir -p "$HOME/Library/LaunchAgents" "$stage/logs"
+    cat > "$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>WorkingDirectory</key><string>$stage/runtime</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$py</string>
+    <string>$stage/runtime/run_daily.py</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict>
+      <key>Hour</key><integer>$((10#$hour))</integer>
+      <key>Minute</key><integer>$((10#$minute))</integer>
+    </dict>
+$(for h in 15 16 17 18 19 20 21 22 23 0 1 2 3 4 5 6 7 8 9; do
+    printf '    <dict><key>Hour</key><integer>%d</integer><key>Minute</key><integer>35</integer></dict>\n' "$h"
+  done)
+  </array>
+  <key>StandardOutPath</key><string>$stage/logs/daily.out.log</string>
+  <key>StandardErrorPath</key><string>$stage/logs/daily.err.log</string>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>5</integer>
+</dict>
+</plist>
+PLIST
+    launchctl unload "$plist" 2>/dev/null || true
+    launchctl load "$plist"
+    echo "installed: $label runs at $at, hourly 15:35-09:35 and at login; captures only when a session is due"
+    echo "  interpreter: $py"
+    echo "  captures to: $stage/egx_data"
+    echo "  logs:        $stage/logs/daily.{out,err}.log"
+    echo "  import with: omie-warehouse daily --import-staged"
+    ;;
+  uninstall)
+    launchctl unload "$plist" 2>/dev/null || true
+    rm -f "$plist"
+    echo "removed: $label"
+    echo "  staged captures left in place: $stage/egx_data"
+    ;;
+  run-now)
+    launchctl kickstart -k "gui/$(id -u)/$label"
+    echo "triggered $label — see $stage/logs/daily.out.log"
+    ;;
+  status)
+    if [ -f "$plist" ]; then
+      echo "plist: $plist"
+      launchctl list | grep "$label" || echo "  loaded: no"
+      echo "last run:"
+      tail -n 12 "$stage/logs/daily.out.log" 2>/dev/null | sed 's/^/  /' || echo "  (never)"
+      if [ -s "$stage/logs/daily.err.log" ]; then
+        echo "stderr:"; tail -n 5 "$stage/logs/daily.err.log" | sed 's/^/  /'
+      fi
+    else
+      echo "not installed. run: scripts/omie-schedule install"
+    fi
+    ;;
+  *)
+    echo "usage: $0 {install [HH:MM]|status|run-now|uninstall}" >&2; exit 2;;
+esac

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ t('brand') }}</title>
+<style>
+  :root { --ink:#1c2430; --muted:#5b6675; --accent:#0f6b5c; --soft:#eef5f3; --line:#d7dee5; --warn:#8a4b00; --warnbg:#fff4e5; --bad:#9b1c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "SF Pro Text", "SF Arabic", "Geeza Pro", Arial, sans-serif; color:var(--ink); background:#fff; line-height:1.5; }
+  header { background:var(--accent); color:#fff; padding:10px 16px; display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
+  header a { color:#fff; text-decoration:none; font-weight:600; }
+  header .brand { font-weight:700; margin-inline-end:auto; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  .notice { background:var(--warnbg); border-inline-start:4px solid var(--warn); padding:8px 12px; margin-block-end:16px; font-size:14px; }
+  table { width:100%; border-collapse:collapse; margin-block:8px 16px; font-size:14px; }
+  th, td { border-block-end:1px solid var(--line); padding:6px 8px; text-align:start; vertical-align:top; }
+  th { background:var(--soft); }
+  .num { font-variant-numeric: tabular-nums; direction:ltr; unicode-bidi:isolate; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; background:var(--soft); font-size:12px; }
+  .actionable { background:#dff3e8; } .no_edge { background:#f1f1f1; } .insufficient_evidence { background:#f6efe3; }
+  form.inline { display:inline; }
+  label { display:block; margin-block:8px 2px; font-weight:600; }
+  input, select { padding:6px; font-size:15px; width:100%; max-width:320px; }
+  button { background:var(--accent); color:#fff; border:0; padding:8px 14px; border-radius:6px; font-size:15px; cursor:pointer; margin-block:8px; }
+  .error { color:var(--bad); font-weight:600; }
+  .muted { color:var(--muted); font-size:13px; }
+  @media (max-width:640px) { table { font-size:13px; } th, td { padding:4px; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">{{ t('brand') }}</span>
+  <a href="/">{{ t('nav_home') }}</a>
+  <a href="/journal">{{ t('nav_journal') }}</a>
+  <a href="/settings">{{ t('nav_settings') }}</a>
+  <a href="?lang={{ 'en' if lang == 'ar' else 'ar' }}">{{ t('language') }}</a>
+</header>
+<main>
+  <div class="notice">{{ t('local_notice') }}</div>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

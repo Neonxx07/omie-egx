@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Install (or remove) the launchd agent that runs the Eye — and with it the
+# prediction journal (ADR 0049) — every evening, after the daily capture.
+#
+#   scripts/omie-eye-schedule install    [HH:MM]   default 18:15 local
+#   scripts/omie-eye-schedule status
+#   scripts/omie-eye-schedule run-now
+#   scripts/omie-eye-schedule uninstall
+#
+# ---------------------------------------------------------------------------
+# Unlike the capture (scripts/omie-schedule), the Eye needs the repository: the
+# warehouse, polars and DuckDB. macOS TCC protects ~/Documents from launchd
+# jobs, and a read there without consent HANGS (docs/how-to/run-the-daily-
+# capture.md). So this job needs ONE consent from the owner, given once in
+# System Settings → Privacy & Security → Full Disk Access: add the interpreter
+# that `install` prints. Nothing is bypassed — the owner grants it, or the job
+# reports that it cannot run.
+#
+# The job runs the uv interpreter (outside ~/Documents) on the repo's virtual
+# environment, starts in Application Support, and changes into the repository
+# itself, so launchd never has to open ~/Documents before consent is checked.
+# ---------------------------------------------------------------------------
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+label="com.omie.eye.daily"
+plist="$HOME/Library/LaunchAgents/$label.plist"
+stage="$HOME/Library/Application Support/OMIE"
+action="${1:-status}"
+at="${2:-18:15}"
+hour="${at%%:*}"; minute="${at##*:}"
+
+case "$action" in
+  install)
+    py="$(sed -n 's/^home = //p' "$here/.venv/pyvenv.cfg")/python3"
+    [ -x "$py" ] || { echo "the virtual environment's interpreter was not found: $py" >&2; exit 2; }
+    py="$(realpath "$py")"   # TCC grants attach to the real file, not to a symlink
+    site="$(ls -d "$here"/.venv/lib/python3.*/site-packages | head -n 1)"
+    code="import os, runpy, site, sys; os.chdir('$here'); site.addsitedir('$site'); \
+sys.argv = ['omie_eye', '--news', '--notify']; runpy.run_path('$here/tools/omie_eye.py', run_name='__main__')"
+    mkdir -p "$HOME/Library/LaunchAgents" "$stage/logs"
+    cat > "$plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>$label</string>
+  <key>WorkingDirectory</key><string>$stage</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$py</string>
+    <string>-c</string>
+    <string>$code</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>$((10#$hour))</integer>
+    <key>Minute</key><integer>$((10#$minute))</integer>
+  </dict>
+  <key>StandardOutPath</key><string>$stage/logs/eye.out.log</string>
+  <key>StandardErrorPath</key><string>$stage/logs/eye.err.log</string>
+  <key>RunAtLoad</key><false/>
+  <key>ProcessType</key><string>Background</string>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+</dict>
+</plist>
+PLIST
+    plutil -lint "$plist" >/dev/null
+    launchctl unload "$plist" 2>/dev/null || true
+    launchctl load "$plist"
+    echo "installed: $label runs daily at $at (local)"
+    echo "  ONE-TIME STEP: System Settings → Privacy & Security → Full Disk Access → + → add:"
+    echo "    $py"
+    echo "  then test with: scripts/omie-eye-schedule run-now"
+    echo "  logs: $stage/logs/eye.{out,err}.log"
+    ;;
+  uninstall)
+    launchctl unload "$plist" 2>/dev/null || true
+    rm -f "$plist"
+    echo "removed: $label (the journal and briefs are left in place)"
+    ;;
+  run-now)
+    launchctl kickstart -k "gui/$(id -u)/$label"
+    echo "triggered $label — see $stage/logs/eye.out.log"
+    ;;
+  status)
+    if [ -f "$plist" ]; then
+      launchctl list | grep "$label" || echo "  loaded: no"
+      echo "last run:"
+      grep -E "^# OMIE Eye|Prediction journal:|saved privately" "$stage/logs/eye.out.log" 2>/dev/null | tail -n 3 \
+        | sed 's/^/  /' || echo "  (never)"
+      if [ -s "$stage/logs/eye.err.log" ]; then
+        echo "stderr:"; tail -n 5 "$stage/logs/eye.err.log" | sed 's/^/  /'
+      fi
+    else
+      echo "not installed. run: scripts/omie-eye-schedule install"
+    fi
+    ;;
+  *)
+    echo "usage: $0 {install [HH:MM]|status|run-now|uninstall}" >&2; exit 2;;
+esac

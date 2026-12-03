@@ -1,0 +1,18 @@
+batch,date,hypotheses,tests,family,data,result_doc,notes
+patterns_first_look,2026-10-09,15,15,EGX30 up-day patterns,CASE30 1998-2026,docs/research/PATTERNS_FIRST_LOOK.md,exploratory; two halves; no correction
+fca_leakage,2026-10-09,1,2,pre-announcement leakage,10 mid-caps + COMI,docs/research/PREREG_FCA_RESULTS_MIDCAPS.md,pre-registered; null
+devaluation_exposure,2026-10-18,1,3,company FX exposure at devaluations,31 securities,docs/research/RESULTS_DEVALUATION_EXPOSURE.md,pre-registered; null on corrected data
+warning_signals,2026-10-27,4,8,EGX30 fall warnings,CASE30,docs/research/RESULTS_WARNING_SIGNALS_2026.md,two periods; no significance claimed
+trend_rule,2026-10-27,1,8,EGX30 trend vs cash,CASE30 + T-bills,docs/research/RESULTS_TREND_RULE.md,4 window lengths x 2 costs; a record
+market_drivers,2026-10-29,16,48,price/volume signals x 3 horizons,40 stocks 2005-2026,docs/research/RESULTS_MARKET_DRIVERS_2026.md,BH across 48; 1 provisional (breakout h5); 33 rejected
+market_drivers_robustness,2026-10-29,1,4,breakout robustness variants,40 stocks,docs/research/RESULTS_MARKET_DRIVERS_2026.md,limit-day and late-entry variants
+market_timing,2026-10-29,7,19,EGX30 next-month macro conditions,CASE30 + macro,docs/research/RESULTS_MARKET_DRIVERS_2026.md,none significant
+batch0_jkp_egypt,2026-10-30,144,144,JKP Egypt factors (external data),JKP egy 1997-2025,docs/research/atlas/batch0_jkp_egypt.md,BH across 144; 9 hold (t>=3 both halves)
+batch1_pilot,2026-10-30,9,22,Atlas batch 1 exploratory pilot,40 stocks 2005-2026,docs/research/atlas/batch1_results_pilot.md,BH over ledger total 93; SPA/StepM on momentum family; no upgrade to Proven
+p1_pead_pilot,2026-11-14,2,2,earnings drift pilot (B3-1 on held stocks),45 stocks 2017-2026 results forms,docs/research/atlas/old_data_review_results_2026-11-14.md,pre-registered 2026-11-14; killed: top fifth negative in holdout
+p2_cash_switch_pilot,2026-11-14,4,4,cash vs EGX30 macro switches,CASE30 + IMF T-bills 1998-2025,docs/research/atlas/old_data_review_results_2026-11-14.md,pre-registered 2026-11-14; all four fail; trend and realrate forward-only candidates
+batch2_vq,2026-11-16,4,4,value + quality (B2-VQ and 3 variants),Mubasher 209 stocks 2019-2026 + statements FY2016-2025,docs/research/atlas/batch2_vq_results_2026-11-16.md,pre-registered 2026-11-14 (addendum 2) + data rules addendum 3; gate fails in holdout (g5-g1 -0.60%/mo); not shown; stock sleeve stays in T-bills
+cards_v1,2026-11-16,13,26,card situation types (R1-R5 F1-F5 D1 D2 U1) x 4/12 weeks,Mubasher 209 stocks 2019-2024 (final 2025+ untouched),docs/research/atlas/cards_v1_results_2026-11-16.md,pre-registered 2026-11-14 (cards_prereg + addendum 1); only F5 passes (barely) and its shown chance 45% is below any action; RSI types no edge
+c8_compare,2026-11-18,0,0,T-bills vs EGX30 vs gold (description),IMF T-bills + CASE30 + World Bank gold x IMF FX 1998-2025,docs/research/atlas/validation_2026-11-18.md,descriptive only; no hypothesis tested; no allocation
+s17_v1,2026-11-28,1,2,volume before news (event study),Mubasher daily 2020-02..2026-11 + EGX results announcements,docs/research/atlas/s17_volume_before_news_results_2026-11-28.md,FAIL: lift 0.99 [0.91 1.07]; up-spike 20-session gain is market drift (prereg flaw: not market-adjusted)
+c7_v1,2026-11-28,1,1,F5 veto on B2-VQ value portfolio,Mubasher daily + combine table 2019-01..2026-10 (survivors),docs/research/atlas/c7_f5_veto_results_2026-11-28.md,INCONCLUSIVE: 4 vetoed buys (20 needed); veto not used

@@ -1,0 +1,29 @@
+[project]
+name = "omie-govdata"
+version = "0.1.0"
+description = "OMIE government-document acquisition -- discovery, provenance, deduplication"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "omie-core",
+    # Already a dependency of omie-egx. No new third-party package is
+    # introduced by this component; link discovery uses stdlib html.parser.
+    "requests>=2.31",
+    # PDF table extraction. MIT, and it keeps character coordinates, which is
+    # what makes the EGX report's ruled tables recoverable at all.
+    "pdfplumber>=0.11",
+]
+
+[tool.uv.sources]
+omie-core = { workspace = true }
+
+[project.scripts]
+omie = "govdata.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/govdata"]

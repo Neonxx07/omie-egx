@@ -1,0 +1,737 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-10-09",
+  "note": "Machine-readable relationship registry (deliverables 4-6). Evidence classes: M mechanical/accounting, E economic transmission, S statistical association, C causal with identification, H hypothesis. status: verified_in_omie | literature | unverified | refuted_in_omie. A relationship is never promoted past its evidence.",
+  "nodes": [
+    {
+      "id": "fed_balance_sheet",
+      "kind": "indicator",
+      "layer": "global_liquidity",
+      "label": "Fed total assets (QE/QT)",
+      "series": [
+        {
+          "source": "FRED",
+          "id": "WALCL",
+          "freq": "W-WED",
+          "published": "Thu ~16:30 ET"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "us_net_liquidity",
+      "kind": "derived",
+      "layer": "global_liquidity",
+      "label": "US net liquidity proxy = WALCL - TGA - RRP",
+      "series": [
+        {
+          "source": "derived",
+          "id": "WALCL-WTREGEN-RRPONTSYD"
+        }
+      ],
+      "held": false,
+      "caveat": "market convention, not a Fed statistic"
+    },
+    {
+      "id": "fed_funds",
+      "kind": "policy_rate",
+      "layer": "global_rates",
+      "label": "Fed funds effective rate",
+      "series": [
+        {
+          "source": "FRED",
+          "id": "FEDFUNDS"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "us_real_yield_10y",
+      "kind": "rate",
+      "layer": "global_rates",
+      "label": "US 10y real yield (TIPS)",
+      "series": [
+        {
+          "source": "FRED",
+          "id": "DFII10"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "usd_index",
+      "kind": "fx_index",
+      "layer": "global_fx",
+      "label": "Broad USD index",
+      "series": [
+        {
+          "source": "FRED",
+          "id": "DTWEXBGS"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "gold_usd",
+      "kind": "commodity",
+      "layer": "precious_metals",
+      "label": "Gold, USD/oz",
+      "series": [
+        {
+          "source": "World Bank Pink Sheet",
+          "freq": "M"
+        },
+        {
+          "source": "Yahoo",
+          "id": "GC=F",
+          "freq": "D",
+          "condition": "yahoo.md rules"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "silver_usd",
+      "kind": "commodity",
+      "layer": "precious_metals",
+      "label": "Silver, USD/oz",
+      "series": [
+        {
+          "source": "World Bank Pink Sheet",
+          "freq": "M"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "brent",
+      "kind": "commodity",
+      "layer": "energy",
+      "label": "Brent crude",
+      "series": [
+        {
+          "source": "EIA",
+          "id": "PET.RBRTE.D",
+          "freq": "D"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "natural_gas",
+      "kind": "commodity",
+      "layer": "energy",
+      "label": "Natural gas / LNG",
+      "series": [
+        {
+          "source": "EIA",
+          "id": "Henry Hub",
+          "freq": "D"
+        },
+        {
+          "source": "World Bank Pink Sheet",
+          "id": "LNG Japan, gas Europe",
+          "freq": "M"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "wheat",
+      "kind": "commodity",
+      "layer": "agriculture",
+      "label": "Wheat",
+      "series": [
+        {
+          "source": "World Bank Pink Sheet",
+          "freq": "M"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "btc_usd",
+      "kind": "crypto",
+      "layer": "crypto",
+      "label": "Bitcoin, USD",
+      "series": [
+        {
+          "source": "FRED",
+          "id": "CBBTCUSD",
+          "condition": "Coinbase: private use only"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "stablecoin_supply",
+      "kind": "crypto",
+      "layer": "crypto",
+      "label": "Stablecoin supply, USD",
+      "series": [
+        {
+          "source": "DefiLlama",
+          "freq": "D",
+          "since": "2017-11"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "em_equity",
+      "kind": "index",
+      "layer": "global_equity",
+      "label": "Emerging-market equities (EEM proxy)",
+      "series": [
+        {
+          "source": "Yahoo",
+          "id": "EEM",
+          "condition": "yahoo.md rules"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "usd_egp",
+      "kind": "fx",
+      "layer": "egypt_fx",
+      "label": "EGP per USD",
+      "series": [
+        {
+          "source": "Yahoo",
+          "id": "EGP=X",
+          "freq": "D",
+          "held_range": "2016-08-29..2026-08-28"
+        },
+        {
+          "source": "IMF",
+          "id": "ER EGY XDC_USD",
+          "freq": "M"
+        }
+      ],
+      "held": true
+    },
+    {
+      "id": "egp_devaluation",
+      "kind": "event",
+      "layer": "egypt_fx",
+      "label": "Dated EGP floats/devaluations",
+      "series": [
+        {
+          "source": "core.seeds structural_breaks",
+          "dates": [
+            "2016-11-03",
+            "2022-03-21",
+            "2022-10-27",
+            "2023-01-11",
+            "2024-03-06"
+          ]
+        }
+      ],
+      "held": true
+    },
+    {
+      "id": "cbe_policy_rate",
+      "kind": "policy_rate",
+      "layer": "egypt_rates",
+      "label": "CBE overnight corridor",
+      "series": [
+        {
+          "source": "IMF",
+          "id": "MFS_IR"
+        },
+        {
+          "source": "ESTHMR",
+          "condition": "current only, research use"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "egypt_cpi",
+      "kind": "indicator",
+      "layer": "egypt_macro",
+      "label": "Egypt CPI incl. food (COICOP CP01)",
+      "series": [
+        {
+          "source": "IMF",
+          "id": "CPI EGY",
+          "freq": "M",
+          "lag": "~1 month"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "egypt_fx_reserves",
+      "kind": "indicator",
+      "layer": "egypt_macro",
+      "label": "Egypt FX reserves (incl. gold)",
+      "series": [
+        {
+          "source": "IMF",
+          "id": "IL EGY",
+          "freq": "M"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "egypt_bop_inflows",
+      "kind": "indicator",
+      "layer": "egypt_macro",
+      "label": "Remittances, tourism, Suez receipts",
+      "series": [
+        {
+          "source": "IMF",
+          "id": "BOP EGY",
+          "freq": "Q"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "foreign_tbill_flows",
+      "kind": "flow",
+      "layer": "egypt_flows",
+      "label": "Foreigners' net T-bill trading (EGX)",
+      "series": [
+        {
+          "source": "EGX BFF investor-statistics",
+          "freq": "D",
+          "since": "2026-10-08",
+          "condition": "ADR 0046",
+          "note": "combined with shares and bonds in one total; T-bills dominate (81-96% on 11-15 Oct) but are not isolated"
+        },
+        {
+          "source": "ESTHMR",
+          "window": "~26-60 sessions"
+        }
+      ],
+      "held": "partial"
+    },
+    {
+      "id": "foreign_equity_flows",
+      "kind": "flow",
+      "layer": "egypt_flows",
+      "label": "Foreigners' net share trading (EGX)",
+      "series": [
+        {
+          "source": "ESTHMR investor_flows",
+          "window": "~31-60 sessions",
+          "condition": "per-request research use"
+        }
+      ],
+      "held": false,
+      "caveat": "EGX BFF investor-statistics combines shares, T-bills and bonds; it does not carry share-only flows (verified 2026-10-17)"
+    },
+    {
+      "id": "gold_egp_gram",
+      "kind": "commodity",
+      "layer": "egypt_household",
+      "label": "Gold, EGP per gram (24k)",
+      "series": [
+        {
+          "source": "ESTHMR",
+          "condition": "current only"
+        }
+      ],
+      "held": false
+    },
+    {
+      "id": "egx30_egp",
+      "kind": "index",
+      "layer": "egx_market",
+      "label": "EGX30 (CASE30), EGP",
+      "series": [
+        {
+          "source": "EGX BFF",
+          "id": "CASE30",
+          "held_range": "1998-01-01..2026-09-20"
+        }
+      ],
+      "held": true
+    },
+    {
+      "id": "egx30_usd",
+      "kind": "index",
+      "layer": "egx_market",
+      "label": "EGX30 in USD (CASE30USD)",
+      "series": [
+        {
+          "source": "EGX BFF",
+          "id": "CASE30USD",
+          "held_range": "1998-01-01..2026-09-20"
+        }
+      ],
+      "held": true
+    },
+    {
+      "id": "sector_banks",
+      "kind": "sector",
+      "layer": "egx_sector",
+      "label": "EGX banks",
+      "held": "partial"
+    },
+    {
+      "id": "sector_exporters_fx_earners",
+      "kind": "sector",
+      "layer": "egx_sector",
+      "label": "FX earners: fertilisers, petrochemicals, exporters",
+      "held": "partial"
+    },
+    {
+      "id": "sector_importers_food",
+      "kind": "sector",
+      "layer": "egx_sector",
+      "label": "Import-dependent consumer/food",
+      "held": "partial"
+    },
+    {
+      "id": "sector_real_estate",
+      "kind": "sector",
+      "layer": "egx_sector",
+      "label": "Real estate developers",
+      "held": "partial"
+    },
+    {
+      "id": "company_results",
+      "kind": "event",
+      "layer": "egx_company",
+      "label": "Company results announcements",
+      "series": [
+        {
+          "source": "EGX disclosures via ESTHMR"
+        }
+      ],
+      "held": "partial"
+    },
+    {
+      "id": "egx_patterns",
+      "kind": "pattern",
+      "layer": "egx_market",
+      "label": "Calendar & streak patterns in EGX30",
+      "held": true
+    }
+  ],
+  "edges": [
+    {
+      "id": "M1",
+      "from": "usd_egp",
+      "to": "egx30_usd",
+      "via": "egx30_egp",
+      "class": "M",
+      "sign": "-",
+      "horizon": "same day",
+      "mechanism": "Translation: r_usd = (1+r_egp)/(1+r_fx) - 1. True by construction if EGX computes CASE30USD with the same rate.",
+      "test": "daily identity residual 2016-2026",
+      "status": "verified_in_omie",
+      "evidence": "Passes as registered after ADR 0047 re-dated Yahoo FX: median residual 0.084 pp over 2,403 sessions; residual outliers only in the Nov-2016 float month (EGX used the CBE rate). Before the fix it failed (0.141 pp) and exposed the dating defect (doc 10)."
+    },
+    {
+      "id": "M2",
+      "from": "gold_usd",
+      "to": "gold_egp_gram",
+      "via": "usd_egp",
+      "class": "M",
+      "sign": "+",
+      "horizon": "same day",
+      "mechanism": "EGP/gram = USD/oz x EGP/USD / 31.1035, plus any local premium",
+      "evidence": "ESTHMR 2026-10-08: USD/oz x EGP/USD / 31.1035 matched ESTHMR's quoted EGP/gram to 0.002% (figures not reproduced). One observation.",
+      "status": "verified_in_omie"
+    },
+    {
+      "id": "M3",
+      "from": "fed_balance_sheet",
+      "to": "us_net_liquidity",
+      "class": "M",
+      "sign": "+",
+      "horizon": "definition",
+      "mechanism": "Definition of the proxy",
+      "status": "verified_in_omie"
+    },
+    {
+      "id": "M4",
+      "from": "egypt_bop_inflows",
+      "to": "egypt_fx_reserves",
+      "class": "M",
+      "sign": "+",
+      "horizon": "quarter",
+      "mechanism": "Balance-of-payments identity: inflows not offset elsewhere accumulate as reserves",
+      "status": "literature"
+    },
+    {
+      "id": "E1",
+      "from": "fed_funds",
+      "to": "usd_index",
+      "class": "E",
+      "sign": "+",
+      "horizon": "days-months",
+      "mechanism": "Rate differential attracts USD demand",
+      "confounders": [
+        "global growth",
+        "risk shocks"
+      ],
+      "status": "literature"
+    },
+    {
+      "id": "E2",
+      "from": "us_real_yield_10y",
+      "to": "gold_usd",
+      "class": "S",
+      "sign": "-",
+      "horizon": "weeks-months",
+      "mechanism": "Opportunity cost of holding non-yielding gold",
+      "confounders": [
+        "central-bank gold buying (weakened the link after 2022)",
+        "USD"
+      ],
+      "status": "literature",
+      "note": "regime-dependent; OMIE gold model already uses DFII10"
+    },
+    {
+      "id": "E3",
+      "from": "usd_index",
+      "to": "gold_usd",
+      "class": "S",
+      "sign": "-",
+      "horizon": "days-months",
+      "mechanism": "Gold priced in USD",
+      "status": "literature"
+    },
+    {
+      "id": "E4",
+      "from": "fed_funds",
+      "to": "foreign_tbill_flows",
+      "class": "E",
+      "sign": "-",
+      "horizon": "weeks-months",
+      "mechanism": "Carry trade: higher US rates and a stronger USD reduce the appeal of Egyptian T-bills; foreigners sell",
+      "confounders": [
+        "Egypt-specific risk",
+        "CBE rate moves",
+        "IMF programme news"
+      ],
+      "status": "unverified",
+      "data_gap": "flows history starts 2026-10-08"
+    },
+    {
+      "id": "E5",
+      "from": "foreign_tbill_flows",
+      "to": "usd_egp",
+      "class": "E",
+      "sign": "outflow -> EGP weaker",
+      "horizon": "days-months",
+      "mechanism": "Portfolio outflows demand USD",
+      "status": "unverified",
+      "data_gap": "flows history"
+    },
+    {
+      "id": "E6",
+      "from": "brent",
+      "to": "egypt_cpi",
+      "class": "E",
+      "sign": "+",
+      "horizon": "1-6 months",
+      "mechanism": "Fuel import costs and administered fuel-price adjustments",
+      "confounders": [
+        "subsidy policy timing",
+        "FX"
+      ],
+      "status": "unverified",
+      "evidence": "OMIE test (PREREG_PHASE_B): cumulative 7-month pass-through +0.008 (se 0.020), p=0.35 — null. Fits administered fuel prices; a smooth lag is the wrong shape. Next: event study on dated fuel-price decisions."
+    },
+    {
+      "id": "E7",
+      "from": "wheat",
+      "to": "egypt_cpi",
+      "class": "E",
+      "sign": "+",
+      "horizon": "1-6 months",
+      "mechanism": "Egypt is among the largest wheat importers; food is a large CPI weight (CP01)",
+      "confounders": [
+        "bread subsidy",
+        "FX"
+      ],
+      "status": "unverified",
+      "evidence": "OMIE test (PREREG_PHASE_B): food CPI pass-through -0.033 (se 0.061), p=0.71 — null. Fits subsidised bread; FX dominates food prices."
+    },
+    {
+      "id": "E8",
+      "from": "usd_egp",
+      "to": "egypt_cpi",
+      "class": "E",
+      "sign": "+",
+      "horizon": "1-12 months",
+      "mechanism": "Exchange-rate pass-through to import prices",
+      "status": "literature",
+      "evidence": "OMIE test (PREREG_PHASE_B): cumulative 13-month pass-through +0.280 (se 0.063), t=4.49, p<0.0001, front-loaded (~5% month 0, ~5% month 1). Registered repeat check not estimable (39 parameters); unregistered sensitivity +0.285 (2010-17) and +0.296 (2018-26)."
+    },
+    {
+      "id": "C1",
+      "from": "egp_devaluation",
+      "to": "egx30_egp",
+      "class": "C",
+      "sign": "+ (nominal repricing)",
+      "horizon": "0-20 sessions",
+      "mechanism": "Assets reprice in a cheaper currency; foreign buyers return at a lower USD entry",
+      "identification": "dated policy shocks (natural experiment), n=5",
+      "status": "verified_in_omie",
+      "test": "PoC — doc 10",
+      "evidence": "EGP [0,+5] positive 5/5 devaluations (sign test p≈0.031); pass-through small: +1.1% vs a 60% float in 2024 (doc 10)."
+    },
+    {
+      "id": "C2",
+      "from": "egp_devaluation",
+      "to": "egx30_usd",
+      "class": "C",
+      "sign": "-",
+      "horizon": "0-20 sessions",
+      "mechanism": "Incomplete local repricing leaves USD value lower",
+      "identification": "dated policy shocks, n=5",
+      "status": "verified_in_omie",
+      "test": "PoC — doc 10",
+      "evidence": "USD [0,+5] negative 5/5 (p≈0.031); largely mechanical via M1 (doc 10)."
+    },
+    {
+      "id": "E9",
+      "from": "cbe_policy_rate",
+      "to": "egx30_egp",
+      "class": "E",
+      "sign": "-",
+      "horizon": "days-months",
+      "mechanism": "Higher T-bill yields compete with equities; higher discount rates",
+      "confounders": [
+        "inflation",
+        "FX"
+      ],
+      "status": "unverified"
+    },
+    {
+      "id": "E10",
+      "from": "cbe_policy_rate",
+      "to": "sector_banks",
+      "class": "E",
+      "sign": "+ earnings / ? price",
+      "horizon": "quarters",
+      "mechanism": "Net interest margin on rate-sensitive assets",
+      "status": "unverified",
+      "note": "fundamental exposure and market reaction may differ in sign"
+    },
+    {
+      "id": "E11",
+      "from": "usd_egp",
+      "to": "sector_exporters_fx_earners",
+      "class": "E",
+      "sign": "+ (EGP earnings)",
+      "horizon": "quarters",
+      "mechanism": "USD revenues translate into more EGP",
+      "status": "unverified"
+    },
+    {
+      "id": "E12",
+      "from": "usd_egp",
+      "to": "sector_importers_food",
+      "class": "E",
+      "sign": "- (margins)",
+      "horizon": "quarters",
+      "mechanism": "Imported input costs rise faster than prices",
+      "status": "unverified"
+    },
+    {
+      "id": "H1",
+      "from": "egypt_cpi",
+      "to": "sector_real_estate",
+      "class": "H",
+      "sign": "+",
+      "horizon": "months",
+      "mechanism": "Real assets as an inflation hedge for households",
+      "status": "unverified"
+    },
+    {
+      "id": "H2",
+      "from": "gold_egp_gram",
+      "to": "egx30_egp",
+      "class": "H",
+      "sign": "-",
+      "horizon": "months",
+      "mechanism": "Household savings shift to gold away from equities",
+      "status": "unverified",
+      "data_gap": "no gold EGP history held"
+    },
+    {
+      "id": "H3",
+      "from": "us_net_liquidity",
+      "to": "btc_usd",
+      "class": "H",
+      "sign": "+",
+      "horizon": "weeks",
+      "mechanism": "Liquidity flows into risk assets; widely asserted, evidence mixed",
+      "status": "unverified"
+    },
+    {
+      "id": "H4",
+      "from": "btc_usd",
+      "to": "foreign_equity_flows",
+      "class": "H",
+      "sign": "+",
+      "horizon": "weeks",
+      "mechanism": "Shared global risk appetite. Weak a priori: EGX foreign investors are mostly EM institutions",
+      "status": "unverified"
+    },
+    {
+      "id": "S1",
+      "from": "stablecoin_supply",
+      "to": "btc_usd",
+      "class": "S",
+      "sign": "+",
+      "horizon": "weeks",
+      "mechanism": "Stablecoins as crypto settlement liquidity",
+      "status": "unverified"
+    },
+    {
+      "id": "S2",
+      "from": "em_equity",
+      "to": "egx30_usd",
+      "class": "S",
+      "sign": "+",
+      "horizon": "same day-weeks",
+      "mechanism": "Common EM factor; expected weak for a frontier market",
+      "status": "unverified"
+    },
+    {
+      "id": "C3",
+      "from": "company_results",
+      "to": "company_results",
+      "class": "C",
+      "sign": "pre-event leakage",
+      "horizon": "sessions -10..-1",
+      "mechanism": "Information leakage before scheduled results",
+      "identification": "FCA market-comparison test, placebo baseline",
+      "status": "refuted_in_omie",
+      "evidence": "COMI n=31 null; 10 mid-caps n=242: 7.0% vs 7.7% placebo, p=0.68 (research/PREREG_FCA_RESULTS_MIDCAPS.md)"
+    },
+    {
+      "id": "S3",
+      "from": "egx_patterns",
+      "to": "egx30_egp",
+      "class": "S",
+      "sign": "Thursday up-share +5-6 pts; up days follow up days",
+      "horizon": "next session",
+      "mechanism": "Calendar effect; persistence likely thin-trading (stale constituents)",
+      "status": "verified_in_omie",
+      "evidence": "repeated 1998-2011 -> 2012-2026 (research/PATTERNS_FIRST_LOOK.md); 15 patterns examined"
+    },
+    {
+      "id": "H5",
+      "from": "egp_devaluation",
+      "to": "egx30_egp",
+      "class": "H",
+      "sign": "+ before the event",
+      "horizon": "sessions -10..-1",
+      "mechanism": "Anticipation: investors buy EGP equities as a currency hedge ahead of an expected devaluation",
+      "evidence": "Exploratory, not pre-registered: 4/5 pre-windows positive, 2/5 above the 98th placebo percentile (2022-10, 2023-01) (doc 10). Test on the next dated FX shock.",
+      "status": "unverified"
+    }
+  ]
+}

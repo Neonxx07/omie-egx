@@ -1,0 +1,30 @@
+[project]
+name = "omie-macro"
+version = "0.1.0"
+description = "OMIE macro series (IMF, World Bank) and the relationship map's tests"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "omie-core",
+    "numpy>=1.26",
+    # The relationship map's validation toolbox: stationarity, cointegration,
+    # Granger, distributed-lag regression with HAC errors. BSD-3-Clause.
+    # Chosen in docs/relationship-map/03_OPEN_SOURCE_EVALUATION.md; used only
+    # by operator-run analysis, never on the scheduled path (ADR 0044).
+    "statsmodels>=0.14",
+    "scipy>=1.11",
+    # Mozilla's root bundle for TLS verification: the system bundle on macOS
+    # lacks the root api.imf.org chains to. MPL-2.0 (allowlisted).
+    "certifi>=2024.2",
+]
+
+[tool.uv.sources]
+omie-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/macro"]

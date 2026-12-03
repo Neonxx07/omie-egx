@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Open Mubasher in a real browser with your credentials already typed in.
+#
+#   scripts/mubasher-signin                       fill, submit, hold the window
+#   scripts/mubasher-signin --fill-only           fill only; you click Sign In
+#   scripts/mubasher-signin --then-discover COMI AIFI TMGH
+#
+# Credentials come from your OS keyring. Put them there once with:
+#   omie-data mubasher login
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$here/.venv/bin/python" "$here/tools/mubasher_discovery/signin.py" "$@"

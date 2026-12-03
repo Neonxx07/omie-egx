@@ -1,0 +1,10 @@
+ticker,venue,listed_from,knowledge_date,delisted_at,delisting_reason,delisting_return
+COMI,EGX,1998-01-01,1998-01-01,,,
+HRHO,EGX,1998-01-01,1998-01-01,,,
+SWDY,EGX,1998-01-01,1998-01-01,,,
+TMGH,EGX,1998-01-01,1998-01-01,,,
+EAST,EGX,1998-01-01,1998-01-01,,,
+THINCO,EGX,2005-01-01,2005-01-01,,,
+OLDIND,EGX,1999-04-01,1999-04-01,,,
+OLDIND,EGX,1999-04-01,2020-06-15,2020-06-15,regulatory_delisting,-1.0
+NEWIPO,EGX,2025-03-01,2025-01-15,,,

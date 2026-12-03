@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t('nav_settings') }}</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if limits.is_placeholder %}<p class="muted">{{ t('placeholder_limits') }}</p>{% endif %}
+<form method="post" action="/settings">
+  <input type="hidden" name="token" value="{{ csrf }}">
+  <label>{{ t('capital') }}</label><input name="capital" type="number" step="any" value="{{ limits.capital }}" required>
+  <label>{{ t('max_loss_pct') }}</label><input name="max_loss_pct" type="number" step="any" value="{{ limits.max_loss_fraction * 100 }}" required>
+  <label>{{ t('position_cap_pct') }}</label><input name="position_cap_pct" type="number" step="any" value="{{ limits.position_cap_fraction * 100 }}" required>
+  <button>{{ t('save') }}</button>
+</form>
+{% endblock %}

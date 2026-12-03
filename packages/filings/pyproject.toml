@@ -1,0 +1,20 @@
+[project]
+name = "omie-filings"
+version = "0.1.0"
+description = "OMIE filing intelligence -- Arabic/English numerals, units and periods from primary financial documents"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "omie-core",
+]
+
+[tool.uv.sources]
+omie-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/filings"]

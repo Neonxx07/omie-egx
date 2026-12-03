@@ -1,0 +1,57 @@
+[project]
+name = "omie"
+version = "0.1.0"
+description = "OMIE — Open Market Intelligence Engine (workspace root)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "apps/web"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "hypothesis>=6.100",
+    "mypy>=1.10",
+    "pip-licenses>=5.0",
+    # scipy ships no inline types; strict mode on packages/gold needs these.
+    "scipy-stubs>=1.11",
+    # Streamlit is deliberately a root dev dependency and NOT a dependency of
+    # anything under packages/. Nothing in packages/ may import it -- that is
+    # what keeps the research layer frontend-agnostic (docs/BRIEF.md §6).
+    "streamlit>=1.36",
+    "playwright>=1.63.0",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["packages/core/src", "packages/gold/src", "packages/research/src", "packages/egx/src", "packages/eventstudy/src", "packages/inference/src", "packages/govdata/src", "packages/pdfreader/src", "packages/warehouse/src", "packages/filings/src", "packages/macro/src", "packages/microstructure/src", "packages/news/src", "packages/trader/src", "apps/web/src"]
+
+# pytesseract is an optional extra: pdf_reader imports it lazily and degrades
+# to a recorded MISSING when it is absent, so the base install has no stub for
+# it. The import is guarded by try/ImportError at every call site.
+# statsmodels ships no type information.
+[[tool.mypy.overrides]]
+module = ["statsmodels.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["pytesseract.*"]
+ignore_missing_imports = true
+
+# tvDatafeed (TradingView bars, ADR 0056) ships no type information.
+[[tool.mypy.overrides]]
+module = ["tvDatafeed.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+# "tests" rather than "tests/leakage": the repo-level suite now also holds
+# the UI architecture guard and the page smoke test, and a guard that CI
+# does not collect is not a guard.
+testpaths = ["packages/core/tests", "packages/gold/tests", "packages/research/tests", "packages/egx/tests", "packages/eventstudy/tests", "packages/inference/tests", "packages/govdata/tests", "packages/pdfreader/tests", "packages/filings/tests", "packages/warehouse/tests", "packages/macro/tests", "packages/microstructure/tests", "packages/news/tests", "packages/trader/tests", "apps/web/tests", "tests"]

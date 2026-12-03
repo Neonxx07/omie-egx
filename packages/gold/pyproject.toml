@@ -1,0 +1,28 @@
+[project]
+name = "omie-gold"
+version = "0.1.0"
+description = "OMIE gold data adapters (FRED, LBMA, WGC) -- Phase 3a"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "omie-core",
+    "requests>=2.31",
+    "numpy>=1.26",
+    # scipy is used for exactly one thing: correct Student-t quantiles for
+    # small-sample prediction intervals. The regime samples here are ~60
+    # observations, which is precisely the regime where substituting a
+    # normal quantile understates the interval -- the wrong corner to cut in
+    # a model whose whole point is being honest about thin evidence.
+    "scipy>=1.11",
+]
+
+[tool.uv.sources]
+omie-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gold"]

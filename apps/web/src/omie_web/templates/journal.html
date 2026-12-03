@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ t('nav_journal') }}</h2>
+<table><tr><th>#</th><th>{{ t('setup') }}</th><th>{{ t('entry') }}</th><th>{{ t('shares') }}</th><th>{{ t('status') }}</th><th>{{ t('pnl') }}</th><th>{{ t('r') }}</th><th></th></tr>
+{% for tr in trades %}<tr>
+  <td class="num">{{ tr.id }}</td><td><a href="/plans/{{ tr.plan.id }}">{{ tr.plan.ticker }}</a> {{ tr.plan.direction }}</td>
+  <td class="num">{{ tr.open_price }}</td><td class="num">{{ tr.shares }}</td><td>{{ tr.status }}</td>
+  <td class="num">{% if tr.pnl is not none %}{{ '%.2f' % tr.pnl }}{% endif %}</td><td class="num">{% if tr.r_multiple is not none %}{{ '%.2f' % tr.r_multiple }}{% endif %}</td>
+  <td>{% if tr.status == 'open' %}<form method="post" action="/trades/{{ tr.id }}/close" class="inline"><input type="hidden" name="token" value="{{ csrf }}"><input name="close_price" type="number" step="any" placeholder="{{ t('close_price') }}" required style="max-width:110px"> <button>{{ t('close_trade') }}</button></form>{% endif %}</td>
+</tr>{% endfor %}</table>
+<h3>{{ t('track_record') }}</h3>
+<table><tr><th>{{ t('setup') }}</th><th>{{ t('closed') }}</th><th>{{ t('wins') }}</th><th>{{ t('avg_r') }}</th><th>{{ t('pnl') }}</th></tr>
+{% for row in track %}<tr><td>{{ t('manual') if row.setup == 'manual' else row.setup }}</td><td class="num">{{ row.closed }}</td><td class="num">{{ row.wins }}</td><td class="num">{% if row.average_r is not none %}{{ '%.2f' % row.average_r }}{% endif %}</td><td class="num">{{ '%.2f' % row.total_pnl }}</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>OMIE — A plain-language white paper for contributors</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 20mm 17mm; }
+  :root { --ink:#1c2430; --muted:#5b6675; --accent:#0f6b5c; --soft:#eef5f3; --line:#d7dee5; --warn:#8a4b00; --warnbg:#fff4e5; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+         font-size: 11.2pt; line-height: 1.55; margin: 0; }
+  h1 { font-size: 26pt; line-height: 1.15; margin: 0 0 6pt; color: var(--accent); }
+  h2 { font-size: 15pt; color: var(--accent); margin: 20pt 0 6pt; padding-bottom: 3pt; border-bottom: 1.5pt solid var(--line); break-after: avoid; }
+  h3 { font-size: 12pt; margin: 12pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 8pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 18pt; }
+  li { margin-bottom: 3pt; }
+  .cover { border-left: 6pt solid var(--accent); padding: 4pt 0 4pt 14pt; margin-bottom: 14pt; }
+  .subtitle { font-size: 13pt; color: var(--muted); margin: 0; }
+  .meta { font-size: 9.5pt; color: var(--muted); margin-top: 8pt; }
+  .box { background: var(--soft); border-radius: 6pt; padding: 10pt 12pt; margin: 8pt 0 10pt; break-inside: avoid; }
+  .warn { background: var(--warnbg); border-left: 4pt solid var(--warn); border-radius: 4pt; padding: 8pt 12pt; margin: 8pt 0 10pt; break-inside: avoid; }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6pt; margin: 8pt 0 12pt; break-inside: avoid; }
+  .step { border: 1pt solid var(--line); border-radius: 6pt; padding: 7pt; font-size: 9.6pt; line-height: 1.35; }
+  .step b { display: block; color: var(--accent); font-size: 10.4pt; margin-bottom: 2pt; }
+  .num { display: inline-block; background: var(--accent); color: #fff; border-radius: 50%; width: 15pt; height: 15pt;
+         text-align: center; line-height: 15pt; font-size: 8.5pt; font-weight: 700; margin-bottom: 3pt; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 10pt; break-inside: avoid; }
+  th, td { border: 1pt solid var(--line); padding: 5pt 7pt; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .small { font-size: 9.4pt; color: var(--muted); }
+  .footer-note { margin-top: 18pt; padding-top: 6pt; border-top: 1pt solid var(--line); font-size: 9pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>OMIE</h1>
+  <p class="subtitle">Checking market news together — a plain-language white paper for contributors</p>
+  <p class="meta">Version 1 · October 2026 · Early stage: the website is not open yet</p>
+</div>
+
+<div class="box">
+<b>In one paragraph.</b> Every day, people hear news about companies on the Egyptian stock exchange — from official
+announcements, newspapers, friends and social media. Some of it is true, some is half-true, and some is invented to
+trick people. OMIE is a project where many people work together to <b>collect this news, check it against real
+evidence, and show everyone what is confirmed and what is not</b> — with a clear record of where every piece of
+information came from and when it appeared. You do not need to know anything about finance to help.
+</div>
+
+<h2>1. Why this is needed</h2>
+<p>Imagine a message spreading in a group chat: <i>“Company X is about to get a huge contract!”</i> Some people believe
+it and buy the company’s shares. The price goes up. Later it turns out the message was false — or it was true but
+already old news. The people who acted on it lose money; sometimes the person who started the rumour gains.</p>
+<p>The problem is not a lack of information. It is that it is <b>hard to know what is official, what is a rumour, and
+what was known before or after something happened</b>. OMIE exists to make that easy to see.</p>
+
+<h2>2. What OMIE is — and what it is not</h2>
+<div class="two">
+<div>
+<h3>OMIE is…</h3>
+<ul>
+  <li>a place where news about listed companies is <b>collected and checked</b>;</li>
+  <li>a record that shows <b>where</b> each piece of news came from and <b>when</b> it first appeared;</li>
+  <li>a community where careful people are recognised for <b>being right</b>;</li>
+  <li>a research tool that reports what happened in the past — honestly, including when it finds nothing;</li>
+  <li>a <b>trading-signal tool</b>: it can suggest when to buy or sell, but every signal shows how often it worked before.</li>
+</ul>
+</div>
+<div>
+<h3>OMIE is not…</h3>
+<ul>
+  <li><b>not</b> a crystal ball — no signal is ever presented as certain, and OMIE shows how often each one was wrong;</li>
+  <li><b>not</b> a broker — it never buys or sells anything for you;</li>
+  <li><b>not</b> a place for contributors to post tips or “sure wins”;</li>
+  <li><b>not</b> a popularity contest — likes and followers count for nothing;</li>
+  <li><b>not</b> a place to accuse anyone; it shows evidence, not blame.</li>
+</ul>
+</div>
+</div>
+
+<h2>3. How it works, step by step</h2>
+<div class="steps">
+  <div class="step"><span class="num">1</span><b>Collect</b>News arrives from allowed sources or from a contributor who shares a link.</div>
+  <div class="step"><span class="num">2</span><b>Read</b>OMIE picks out the facts: which company, what happened, when, and any numbers — in Arabic and English.</div>
+  <div class="step"><span class="num">3</span><b>Check</b>The claim is compared with independent evidence, such as the company’s official announcement.</div>
+  <div class="step"><span class="num">4</span><b>Record</b>A dated record is saved, showing the evidence and its status: confirmed, unconfirmed or disputed.</div>
+  <div class="step"><span class="num">5</span><b>Explain</b>Everyone sees the result, with links to check every step themselves.</div>
+</div>
+
+<h3>A simple example</h3>
+<p>Sara reads in a newspaper that <i>“Company Y will give its shareholders a cash payment.”</i> She submits the article’s
+link to OMIE with one sentence describing the news.</p>
+<ol>
+  <li>OMIE saves her submission and notes the exact time it received it.</li>
+  <li>OMIE reads the article and finds: the company’s name and code, “cash payment”, and the date mentioned.</li>
+  <li>OMIE looks for the company’s official announcement. It finds one that says the same thing.</li>
+  <li>The news is marked <b>confirmed</b>, with both links shown side by side.</li>
+  <li>Sara’s record improves a little, because her submission turned out to be right.</li>
+</ol>
+<p>If no official announcement existed, the news would stay <b>unconfirmed</b> — clearly labelled — until evidence
+appeared. If the official announcement said something different, the news would be marked <b>disputed</b> or
+<b>false</b>, and everyone could see why.</p>
+
+<h2>4. How OMIE decides what to trust</h2>
+<p>OMIE trusts <b>evidence</b>, not people. Evidence is ranked like a ladder:</p>
+<table>
+  <tr><th>Level</th><th>What it is</th><th>Enough to confirm on its own?</th></tr>
+  <tr><td><b>A</b> — official</td><td>The company’s own announcement, the stock exchange, a government regulator</td><td>Yes</td></tr>
+  <tr><td><b>B</b> — independent reports</td><td>At least two separate, established news outlets saying the same thing</td><td>Yes, if they agree and nothing contradicts them</td></tr>
+  <tr><td><b>C</b> — single report</td><td>One newspaper article, or one company statement to the press</td><td>No — “supported”, not confirmed</td></tr>
+  <tr><td><b>D</b> — personal</td><td>Someone’s own account, a screenshot, “a friend told me”</td><td>No — stays unconfirmed until better evidence arrives</td></tr>
+</table>
+
+<h3>Four different times, never mixed up</h3>
+<p>For every piece of news OMIE keeps four separate times, because mixing them up is how people fool themselves:</p>
+<ul>
+  <li><b>When it happened</b> — for example, the day a company’s board met;</li>
+  <li><b>When it was published</b> — the moment the announcement went public;</li>
+  <li><b>When OMIE first saw it</b> — recorded by OMIE itself, never typed in by a person;</li>
+  <li><b>When it takes effect</b> — for example, the day a payment is made.</li>
+</ul>
+<p>This stops anyone from claiming afterwards that they “knew it first”.</p>
+
+<h2>5. Reputation: being right, not being popular</h2>
+<p>Every contributor builds a <b>record of reliability</b>. It goes up when your submissions are later confirmed and
+down when they turn out to be false. Bringing early, correct news backed by good evidence counts the most.
+Being sure and wrong counts against you the most.</p>
+<ul>
+  <li>Your record is shown as a reliability level with how many of your claims have been checked — not as a ranking.</li>
+  <li>A good record lets you help review others’ submissions.</li>
+  <li><b>No record, however high, can confirm news by itself.</b> Only evidence can.</li>
+</ul>
+
+<h2>6. Keeping out lies, spam and manipulation</h2>
+<p>Some people may try to use OMIE to spread false rumours, for example to push a share price up and sell at the top.
+OMIE is designed to stop this:</p>
+<ul>
+  <li><b>Risky rumours wait.</b> An unconfirmed claim that could move one company’s price is held back from public
+      pages until evidence supports it.</li>
+  <li><b>Fair, blind review.</b> Reviewers are chosen at random and do not see who submitted the claim.
+      People with a personal interest in a company must say so and cannot review it.</li>
+  <li><b>New accounts start slowly.</b> They have limits until they show they are reliable.</li>
+  <li><b>Coordinated campaigns are spotted.</b> Many similar claims about one company in a short time are reviewed together.</li>
+  <li><b>Nothing is hidden.</b> Every correction and decision is kept, with its reason, for anyone to see.</li>
+</ul>
+
+<h2>7. Trading signals — with their record attached</h2>
+<p>OMIE also gives trading signals: for example, “this stock has just broken above its 20-day high”, with a suggested
+entry, a stop (where you would accept you were wrong) and a target. What makes OMIE different is that <b>every signal
+comes with its own history</b>:</p>
+<ul>
+  <li>how many times the same pattern happened before on that stock, and how often it worked;</li>
+  <li>the <b>normal chance</b> of the same outcome on any day, which the signal has to beat to mean anything;</li>
+  <li>OMIE’s own record with that signal since it started tracking it, on paper.</li>
+</ul>
+<div class="warn">An honest example: in October 2026 the EGX 30 fell almost 15% in seven weeks. OMIE checked four well-known
+warning signals afterwards — <b>none of them warned before the fall</b>. That is why OMIE always shows the record: signals
+can tilt the odds, they cannot see the future. Signals are for personal use for now; sharing them publicly waits for legal advice.</div>
+
+<h2>8. How you can help</h2>
+<div class="two">
+<div class="box"><b>Share news with a link.</b> Found an announcement or an article about a listed company? Submit the link
+and describe it in one sentence, in Arabic or English.</div>
+<div class="box"><b>Spot mistakes.</b> If something on OMIE is wrong or out of date, report it with evidence. Corrections
+are welcome and recorded.</div>
+<div class="box"><b>Review.</b> Once your record shows you are reliable, you can help check other people’s submissions.</div>
+<div class="box"><b>Translate and explain.</b> Help make every page clear in both Arabic and English, for people who are new to all this.</div>
+</div>
+
+<h3>Simple rules for contributors</h3>
+<ul>
+  <li>Share facts and links, not opinions or tips.</li>
+  <li>Never post private information about people.</li>
+  <li>Never share information that is secret inside a company. It is not allowed, and OMIE will not publish it.</li>
+  <li>Say if you own shares in, or work for, a company you are writing about.</li>
+  <li>Write your own words; link to articles instead of copying them.</li>
+</ul>
+
+<h2>9. Where the project is today</h2>
+<div class="warn">
+<b>OMIE is at an early stage, and it is honest about that.</b> The research engine that collects, reads and checks
+information has been built and tested. It has already produced research results — most of them careful
+“nothing found” answers, which are useful too. <b>The public website does not exist yet</b>; building it is the next step,
+followed by moving it to a server so it runs all the time, then opening it to invited contributors, and only later to
+everyone, once the safety tools above are working.
+</div>
+<p class="small">Some information OMIE collects may not be shown publicly because of the source’s terms of use. OMIE
+respects those terms: when it cannot show something, it shows only a link to the original.</p>
+
+<h2>10. Your privacy</h2>
+<ul>
+  <li>You will be able to use a nickname as your public name.</li>
+  <li>OMIE will keep only what it needs to prevent abuse, and will explain what it keeps.</li>
+  <li>You will be able to ask to see or delete your personal data, in line with Egypt’s personal data protection law.</li>
+</ul>
+
+<h2>11. Words you might meet</h2>
+<table>
+  <tr><th>Word</th><th>Simple meaning</th></tr>
+  <tr><td>Stock exchange</td><td>A market where shares of companies are bought and sold — here, the Egyptian Exchange (EGX).</td></tr>
+  <tr><td>Share</td><td>A small piece of ownership in a company.</td></tr>
+  <tr><td>Listed company</td><td>A company whose shares are traded on the exchange.</td></tr>
+  <tr><td>Disclosure / announcement</td><td>An official message a company must publish about important news.</td></tr>
+  <tr><td>Company code</td><td>A short unique code (for example, a four-letter symbol or a 12-character ISIN) that identifies a company’s shares.</td></tr>
+  <tr><td>Evidence</td><td>Something that shows a claim is true — best of all, an official document.</td></tr>
+  <tr><td>Confirmed / unconfirmed / disputed</td><td>Backed by strong evidence / not yet backed / evidence points in different directions.</td></tr>
+  <tr><td>Signal</td><td>A computed suggestion to buy or sell, based on a pattern, shown with how often that pattern worked before.</td></tr>
+  <tr><td>Stop / target</td><td>The price at which you would accept you were wrong / the price at which you would take your gain.</td></tr>
+  <tr><td>Manipulation</td><td>Spreading false or misleading information to push a price up or down for profit.</td></tr>
+</table>
+
+<div class="footer-note">
+OMIE is an independent project. Its signals are statistics with their record shown, never guarantees; it never places
+orders for anyone, and whether its signals may be shared publicly depends on legal review in Egypt.
+This white paper describes the plan as of October 2026; details may change as the project grows.
+The full technical plan is in the project’s ROADMAP and COMMUNITY_TRUST documents.
+</div>
+
+</body>
+</html>

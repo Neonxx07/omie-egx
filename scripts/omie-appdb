@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# The local PostgreSQL application database (ARCHITECTURE.md §3).
+#
+#   scripts/omie-appdb init     create the cluster, role and database (once)
+#   scripts/omie-appdb start    start it (localhost only, port 5433)
+#   scripts/omie-appdb stop
+#   scripts/omie-appdb status
+#   scripts/omie-appdb url      print the connection URL (contains the password)
+#
+# Separate from the DuckDB market-data warehouse. Data lives outside the
+# repository in ~/Library/Application Support/OMIE/appdb; the password is
+# generated once and kept in a 0600 file beside it — never in the repo, never
+# printed unless asked for with `url`. No background service is installed:
+# the database runs only while started.
+set -euo pipefail
+
+bin="/opt/homebrew/opt/postgresql@16/bin"
+root="$HOME/Library/Application Support/OMIE/appdb"
+data="$root/data"
+secret="$root/password"
+port="${OMIE_APPDB_PORT:-5433}"
+action="${1:-status}"
+
+[ -x "$bin/postgres" ] || { echo "PostgreSQL 16 not found at $bin (brew install postgresql@16)" >&2; exit 2; }
+
+case "$action" in
+  init)
+    if [ -d "$data" ]; then echo "already initialised: $data"; exit 0; fi
+    mkdir -p "$root"; chmod 700 "$root"
+    umask 077
+    LC_ALL=C openssl rand -base64 24 | tr -d '/+=' > "$secret"
+    "$bin/initdb" -D "$data" -U omie --auth-local=trust --auth-host=scram-sha-256 \
+      --pwfile="$secret" -E UTF8 --locale=C >/dev/null
+    {
+      echo "listen_addresses = '127.0.0.1'"
+      echo "port = $port"
+      echo "unix_socket_directories = '$root'"
+      echo "max_connections = 20"
+      echo "shared_buffers = 32MB"
+    } >> "$data/postgresql.conf"
+    "$bin/pg_ctl" -D "$data" -l "$root/server.log" -w start >/dev/null
+    "$bin/createdb" -h "$root" -p "$port" -U omie omie
+    "$bin/pg_ctl" -D "$data" -w stop >/dev/null
+    echo "initialised: $data (localhost:$port, database omie, role omie)"
+    ;;
+  start)  "$bin/pg_ctl" -D "$data" -l "$root/server.log" -w start ;;
+  stop)   "$bin/pg_ctl" -D "$data" -w stop ;;
+  status) "$bin/pg_ctl" -D "$data" status || true ;;
+  url)    echo "postgresql+pg8000://omie:$(cat "$secret")@127.0.0.1:$port/omie" ;;
+  *) echo "usage: $0 init|start|stop|status|url" >&2; exit 2 ;;
+esac

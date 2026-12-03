@@ -1,0 +1,31 @@
+[project]
+name = "omie-web"
+version = "0.1.0"
+description = "OMIE application layer: local website and PostgreSQL application database (owner-only until display rights and legal review)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "omie-trader",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "pg8000>=1.31",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+omie-web = "omie_web.cli:main"
+
+[tool.uv.sources]
+omie-trader = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/omie_web"]

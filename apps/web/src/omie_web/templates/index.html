@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/scan" class="inline"><input type="hidden" name="token" value="{{ csrf }}"><button>{{ t('run_scan') }}</button></form>
+{% if limits.is_placeholder %}<p class="muted">{{ t('placeholder_limits') }} <a href="/settings">{{ t('nav_settings') }}</a></p>{% endif %}
+{% if not run %}<p>{{ t('no_scan') }}</p>{% else %}
+<h2>{{ t('latest_scan') }} · <span class="num">{{ run.as_of }}</span></h2>
+<p class="muted"><span class="num">{{ run.securities }}</span> {{ t('securities') }} · <span class="num">{{ run.family_size }}</span> {{ t('pairs_tested') }} · {{ run.engine }}</p>
+{% for status in ['actionable', 'no_edge', 'insufficient_evidence'] %}
+  {% set group = signals | selectattr('status', 'equalto', status) | list %}
+  <h3>{{ t(status) }} (<span class="num">{{ group | length }}</span>)</h3>
+  {% if group %}<table><tr><th>{{ t('setup') }}</th><th>{{ t('direction') }}</th><th>{{ t('worked') }}</th><th>{{ t('base_rate') }}</th><th>{{ t('q_value') }}</th></tr>
+  {% for s in group %}<tr class="{{ s.status }}">
+    <td><a href="/signals/{{ s.id }}">{{ s.ticker }}</a> · {{ s.setup }}</td><td>{{ s.direction }}</td>
+    <td class="num">{% if s.hit_rate is not none %}{{ s.wins }}/{{ s.occurrences }} ({{ '%.0f' % (s.hit_rate * 100) }}%){% else %}{{ s.occurrences }}{% endif %}</td>
+    <td class="num">{% if s.base_rate is not none %}{{ '%.0f' % (s.base_rate * 100) }}%{% endif %}</td>
+    <td class="num">{{ '%.2f' % s.q_value }}</td></tr>{% endfor %}</table>{% endif %}
+{% endfor %}
+{% endif %}
+<h2>{{ t('open_trades') }}</h2>
+{% if open_trades %}<table><tr><th>{{ t('setup') }}</th><th>{{ t('entry') }}</th><th>{{ t('shares') }}</th><th>{{ t('stop') }}</th><th>{{ t('target') }}</th></tr>
+{% for tr in open_trades %}<tr><td><a href="/plans/{{ tr.plan.id }}">{{ tr.plan.ticker }}</a> {{ tr.plan.direction }}</td><td class="num">{{ tr.open_price }}</td><td class="num">{{ tr.shares }}</td><td class="num">{{ '%.3f' % tr.plan.stop }}</td><td class="num">{{ '%.3f' % tr.plan.target }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">—</p>{% endif %}
+{% endblock %}

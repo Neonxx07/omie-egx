@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Collect Mubasher financial statements. No login, no browser, no credentials.
+#
+#   scripts/mubasher-fetch COMI AIFI TMGH
+#   scripts/mubasher-fetch --from-registry
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+exec "$here/.venv/bin/python" "$here/tools/mubasher_discovery/fetch_statements.py" "$@"
