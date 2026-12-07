@@ -46,12 +46,12 @@ def p1() -> dict[str, Any]:
     # One event per company and period: the first announcement; consolidated first on the same day.
     forms = forms.sort(["isin", "pe", "day", "cons"], descending=[False, False, False, True]).group_by(["isin", "pe"]).first()
     events, scores = [], {}
-    for r in forms.iter_rows(named=True):
-        s = surprise(r["net_profit"], r["comparative_net_profit"])
+    for row in forms.iter_rows(named=True):
+        s = surprise(row["net_profit"], row["comparative_net_profit"])
         if s is None:
             continue
-        events.append(Event(r["isin"], r["day"], s))
-        scores[(r["isin"], r["day"])] = s
+        events.append(Event(row["isin"], row["day"], s))
+        scores[(row["isin"], row["day"])] = s
     quarantine = quarantine_dates(ROOT)
     rows = [x for x in event_returns(closes, events)
             if not (quarantine.get(x.isin) and x.announced < quarantine[x.isin] <= x.exit)]

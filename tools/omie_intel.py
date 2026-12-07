@@ -158,7 +158,7 @@ def opportunities(d: Data, root: Path, n: int) -> list[dict[str, Any]]:
     ann = pl.read_parquet(root / "silver" / "statement_announcements" / "statement_announcements.parquet")
     filed = filed_earnings(root)
     out = []
-    for rank, r in enumerate(value_screen(root, quarantined_since=quarantine_dates(root)), 1):  # type: ignore[arg-type]
+    for rank, r in enumerate(value_screen(root, quarantined_since=quarantine_dates(root)), 1):
         if r.flags:
             continue
         s = d.market.get(r.isin)

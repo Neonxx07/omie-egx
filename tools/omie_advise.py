@@ -53,8 +53,8 @@ def _scenarios(s: object, row: object) -> list[str]:
     cal_path = ROOT / "research" / "forecast_calibration.json"
     if s is not None and cal_path.exists():
         cals = load_or_freeze(cal_path, [])
-        cal = cals.get(ADVISOR_HORIZON) or cals.get(max(cals))
-        f = forecast(s.dates, s.close, s.quarantined, cal)  # type: ignore[attr-defined]
+        cal = cals.get(ADVISOR_HORIZON) or (cals[max(cals)] if cals else None)
+        f = forecast(s.dates, s.close, s.quarantined, cal) if cal is not None else None  # type: ignore[attr-defined]
         if f is not None:
             out.append(f"Scenarios ({f.horizon} sessions, OMIE's calibrated 80% range from {f.data_date}): "
                        f"{f.lower:.2f} to {f.upper:.2f} ({f.lower / f.close - 1:+.0%} to {f.upper / f.close - 1:+.0%}); "
@@ -76,7 +76,7 @@ def _v2_view(isin: str | None) -> list[str]:
         return []
     from trader.value_v2 import filed_value_screen
 
-    rows = filed_value_screen(ROOT, quarantined_since=quarantine_dates(ROOT))  # type: ignore[arg-type]
+    rows = filed_value_screen(ROOT, quarantined_since=quarantine_dates(ROOT))
     hit = next(((k, r) for k, r in enumerate(rows, 1) if r.isin == isin), None)
     if hit is None:
         return ["Value v2 (filed earnings): not ranked (no fresh, profitable filed twelve months, or illiquid)"]
@@ -90,7 +90,7 @@ def _v2_view(isin: str | None) -> list[str]:
 def dossier(ticker: str) -> list[str]:
     ticker = ticker.upper().removesuffix(".CA")
     market = {s.ticker: s for s in load_market(ROOT)}
-    screen = value_screen(ROOT, quarantined_since=quarantine_dates(ROOT))  # type: ignore[arg-type]
+    screen = value_screen(ROOT, quarantined_since=quarantine_dates(ROOT))
     rank = next(((k, r) for k, r in enumerate(screen, 1) if r.ticker == ticker), None)
     s = market.get(ticker)
     isin = rank[1].isin if rank else s.isin if s else None

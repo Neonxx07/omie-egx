@@ -4,7 +4,8 @@
 
 EGX's news-search sections found by a one-page probe on 2026-11-24:
 11 "Listing Announcements" (~13,000, most of them T-bills), 12 "Listing Committee Decisions",
-13 "Listing/Delisting Requests"; and 4 "Corporate Actions" (D5 dividends). Each section is fetched by calendar year, 500 rows a page,
+13 "Listing/Delisting Requests"; 4 "Corporate Actions" (D5 dividends); and (roadmap Phase 0,
+2026-12-05) 7 insider and treasury-share deals and 3 FRA releases, which carry the tender offers. Each section is fetched by calendar year, 200 rows a page (EGX's cap),
 so a page never shifts when new notices arrive; a finished year gets a ``.done`` marker (the
 current year never does). Resumable: pages already on disk are not asked again. Shares the
 EGX collection lock and the daily request ledger with the nightly run (EGX_TOLERATED).
@@ -25,11 +26,13 @@ sys.path[:0] = [str(ROOT / "packages" / "warehouse" / "src")]
 from warehouse.egx_http import CollectionLock, HttpFetcher, RequestLedger  # noqa: E402
 
 URL = "https://beta.egx.com.eg/api/bff/egx/news-search"
-SECTIONS = (12, 13, 4, 11)       # smallest first; 4 "Corporate Actions" holds the dividend notices (D5)
+SECTIONS = (12, 13, 4, 7, 3, 11)  # 4: dividends (D5); 7: insider deals; 3: tender offers; 11 (T-bills) last
 #: Sections small enough for one request over the whole range (12: 14 notices, 13: 98, probe 2026-11-24);
 #: year 0 in a (section, year, page) means the whole range, asked again once a week.
 SMALL, SMALL_REFRESH_DAYS = (12, 13), 7
-FIRST_YEAR, PAGE_SIZE, EGX_TOLERATED = 2010, 500, 22
+#: Section 7 is held quarterly 2016Q1-2026Q3 in ``news-search-history``; here only the open year is kept current.
+FIRST_YEAR_BY = {7: 2026}
+FIRST_YEAR, PAGE_SIZE, EGX_TOLERATED = 2010, 200, 22  # EGX caps a page at 200 (asked 500, got 200)
 OUT = ROOT / "egx_data" / "raw" / "bff" / "egx" / "listing-archive"
 
 
@@ -48,13 +51,13 @@ def todo(today: date) -> list[tuple[int, int, int]]:
     out = []
     for section in SECTIONS:
         if section in SMALL:
-            # shortcut: one page of 500 holds the whole section; if one ever outgrows it, move it out of SMALL.
+            # shortcut: one page of 200 holds the whole section; if one ever outgrows it, move it out of SMALL.
             asked = OUT / f"sec{section}" / "all.asked"
             fresh = asked.exists() and (today - date.fromisoformat(asked.read_text())).days < SMALL_REFRESH_DAYS
             if not fresh:
                 out.append((section, 0, 1))
             continue
-        for year in range(today.year, FIRST_YEAR - 1, -1):
+        for year in range(today.year, FIRST_YEAR_BY.get(section, FIRST_YEAR) - 1, -1):
             folder = OUT / f"sec{section}"
             if (folder / f"{year}.done").exists():
                 continue

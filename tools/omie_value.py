@@ -11,6 +11,7 @@ request. A research list ranked by rule, not a recommendation.
 from __future__ import annotations
 
 import argparse
+from datetime import date
 from pathlib import Path
 
 import polars as pl
@@ -20,7 +21,7 @@ from trader.value import MIN_VALUE_TRADED, ValueRow, value_screen
 ROOT = Path("egx_data")
 
 
-def quarantine_dates(root: Path, days: int = 120) -> dict[str, object]:
+def quarantine_dates(root: Path, days: int = 120) -> dict[str, date]:
     path = root / "gold" / "corporate_action_quarantine" / "quarantine.parquet"
     if not path.exists():
         return {}
@@ -43,7 +44,7 @@ def main() -> None:
     parser.add_argument("--sector", default=None)
     parser.add_argument("--min-value", type=float, default=MIN_VALUE_TRADED)
     args = parser.parse_args()
-    rows = value_screen(ROOT, min_value_traded=args.min_value, quarantined_since=quarantine_dates(ROOT))  # type: ignore[arg-type]
+    rows = value_screen(ROOT, min_value_traded=args.min_value, quarantined_since=quarantine_dates(ROOT))
     if args.sector:
         rows = [r for r in rows if args.sector.lower() in r.sector.lower()]
     shown = rows if args.all else rows[:25]

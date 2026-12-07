@@ -16,7 +16,22 @@ from trader.value_quality import (
     known_date,
     score,
     select,
+    with_dividends,
 )
+
+
+def test_with_dividends_adds_cash_to_prices_not_to_market_cap() -> None:
+    days = [date(2024, 1, 1), date(2024, 1, 2), date(2024, 1, 3)]
+    daily = pl.DataFrame({"isin": ["A"] * 3, "trade_date": days, "close": [10.0, 10.0, 10.0],
+                          "high": [10.0] * 3, "low": [10.0] * 3, "market_cap": [100.0] * 3})
+    # a 1.00 dividend on day 2; day 3 has no total-return row and carries the factor forward
+    tr = pl.DataFrame({"isin": ["A"] * 2, "trade_date": days[:2], "close": [10.0, 10.0],
+                       "dividend": [0.0, 1.0]})
+    out = with_dividends(daily, tr)                     # 0.90 kept after the 10% tax
+    assert out["close"].to_list() == pytest.approx([10.0, 10.9, 10.9])
+    assert out["low"].to_list() == pytest.approx([10.0, 10.9, 10.9])
+    assert out["market_cap"].to_list() == [100.0] * 3
+    assert out.columns == daily.columns
 
 FUND_SCHEMA = {
     "isin": pl.Utf8,

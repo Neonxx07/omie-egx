@@ -113,6 +113,9 @@ def main() -> int:
     cards = sorted(p for p in (DATA / "cards").glob("2*.md"))[-1]
     day = brief.stem.removeprefix("brief_")
     card_lines = [x for x in cards.read_text().splitlines() if x.startswith(("Market rule", "Types that passed"))]
+    import omie_heatmap as heatmap
+
+    hm_day, hm_items = heatmap.tiles()
     body = "\n".join([
         "<h1>OMIE — Egyptian Exchange research engine</h1>",
         f"<p class=lede>Tonight's run, session {html.escape(day)}. Built automatically after the close from EGX "
@@ -126,6 +129,7 @@ def main() -> int:
         "<li>Writes every prediction to a hash-chained journal before the outcome and scores it later, "
         "so the record cannot be edited after the fact.</li></ul></section>",
         "<section><h2>Tonight's market rule</h2>" + to_html("\n".join(card_lines)) + "</section>",
+        f"<section><h2>Market heatmap, {html.escape(str(hm_day))}</h2>" + heatmap.section(hm_day, hm_items) + "</section>",
         "<section>" + to_html(sections(brief.read_text(), KEEP_BRIEF)) + "</section>",
         "<section><h2>Time machine: buy COMI tonight, stop −8%, target +15%, 60 sessions</h2>"
         f"<pre>{html.escape(time_machine())}</pre></section>",
@@ -134,7 +138,7 @@ def main() -> int:
         "included where stated.</p>",
     ])
     page = (f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,"
-            f"initial-scale=1'><title>OMIE Tonight</title><style>{CSS}</style><main>{body}</main></html>")
+            f"initial-scale=1'><title>OMIE Tonight</title><style>{CSS}{heatmap.CSS}</style><main>{body}</main></html>")
     leaks = [w for w in ("ATD", "holdings.json") if w in page]
     assert not leaks, f"private words in the demo: {leaks}"
     out = DATA / "demo" / f"omie_{day}.html"

@@ -114,7 +114,7 @@ def update(root: Path = ROOT) -> list[str]:
         lg, market_from_history(root / STOCK_INFO),
         egx30=dict(zip(days, (float(x) for x in close))), egx70=captured_closes(root, "index-data-egx70"),
         risk_free=_risk_free(root, load_owner_settings(root)),
-        screen=lambda: value_screen(root, quarantined_since=quarantine_dates(root)),  # type: ignore[arg-type]
+        screen=lambda: value_screen(root, quarantined_since=quarantine_dates(root)),
         inputs={"stock_info_history_sha256": _sha256(root / STOCK_INFO),
                 "statement_announcements_sha256": _sha256(root / ANNOUNCEMENTS)},
         costs=COSTS, costs_words=COSTS_WORDS)
@@ -201,7 +201,7 @@ def update_v2(root: Path = ROOT, *, today: date | None = None) -> list[str]:
     advance(lg, market_from_history(root / STOCK_INFO),
             egx30=dict(zip(days, (float(x) for x in close))), egx70=captured_closes(root, "index-data-egx70"),
             risk_free=_risk_free(root, load_owner_settings(root)),
-            screen=lambda: filed_value_screen(root, quarantined_since=quarantine_dates(root)),  # type: ignore[arg-type]
+            screen=lambda: filed_value_screen(root, quarantined_since=quarantine_dates(root)),
             inputs={"stock_info_history_sha256": _sha256(root / STOCK_INFO),
                     "statement_announcements_sha256": _sha256(root / ANNOUNCEMENTS)}, rules=RULES_V2,
             costs=COSTS, costs_words=COSTS_WORDS)
@@ -225,7 +225,7 @@ def update_10k(root: Path = ROOT) -> list[str]:
     advance(lg, market_from_history(root / STOCK_INFO),
             egx30=dict(zip(days, (float(x) for x in close))), egx70=captured_closes(root, "index-data-egx70"),
             risk_free=_risk_free(root, load_owner_settings(root)),
-            screen=lambda: value_screen(root, quarantined_since=quarantine_dates(root)),  # type: ignore[arg-type]
+            screen=lambda: value_screen(root, quarantined_since=quarantine_dates(root)),
             inputs={"stock_info_history_sha256": _sha256(root / STOCK_INFO),
                     "statement_announcements_sha256": _sha256(root / ANNOUNCEMENTS)}, rules=RULES_10K,
             costs=COSTS, costs_words=COSTS_WORDS)

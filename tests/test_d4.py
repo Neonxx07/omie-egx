@@ -41,10 +41,10 @@ def test_page_plan_asks_page_one_then_the_rest_and_closes_a_finished_year(
 
     folder = tmp_path / "sec11"
     folder.mkdir()
-    (folder / "2025_p1.json").write_text(json.dumps({"totalCount": 1200, "data": []}))
+    (folder / "2025_p1.json").write_text(json.dumps({"totalCount": 600, "data": []}))
     (folder / "2026_p1.json").write_text(json.dumps({"totalCount": 10, "data": []}))
     (folder / "2026.asked").write_text(today.isoformat())
-    assert archive.todo(today) == [(11, 2025, 2), (11, 2025, 3)]       # 1200 rows: three pages of 500
+    assert archive.todo(today) == [(11, 2025, 2), (11, 2025, 3)]       # 600 rows: three pages of 200 (EGX caps a page at 200)
 
     for p in (2, 3):
         (folder / f"2025_p{p}.json").write_text("{}")

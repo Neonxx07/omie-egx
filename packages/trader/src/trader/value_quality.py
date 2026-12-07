@@ -28,6 +28,7 @@ from trader.costs import BROKER_2026_LAW153, order_cost
 __all__ = [
     "MCAP_SESSIONS",
     "clean_market_cap",
+    "with_dividends",
     "BAND",
     "FINANCIAL_SECTORS",
     "FALLBACK_KNOWN_DAYS",
@@ -245,6 +246,24 @@ def clean_market_cap(daily: pl.DataFrame, sessions: int = MCAP_SESSIONS) -> pl.D
                           .over("isin").alias("_median"))
             .with_columns((pl.col("close") * pl.col("_median")).alias("market_cap"))
             .drop("_shares", "_median"))
+
+
+def with_dividends(daily: pl.DataFrame, total_return: pl.DataFrame, kept: float = 0.9) -> pl.DataFrame:
+    """Scale close, high and low by each stock's reinvested-dividend factor (D5, addendum 4).
+
+    ``total_return``: D5's isin, trade_date, close, dividend. The factor compounds
+    (close + kept × dividend) / close over the ex-sessions; ``kept`` = 0.9 is what is left after
+    the 10% dividend tax. ``market_cap`` (the ranking) is untouched, so call this after
+    ``clean_market_cap``. A day before a stock's first total-return row keeps factor 1.
+    """
+    factor = (total_return.sort("isin", "trade_date")
+              .select("isin", "trade_date",
+                      ((pl.col("close") + kept * pl.col("dividend")) / pl.col("close"))
+                      .cum_prod().over("isin").alias("_f")))
+    return (daily.join(factor, on=["isin", "trade_date"], how="left").sort("isin", "trade_date")
+            .with_columns(pl.col("_f").forward_fill().over("isin").fill_null(1.0))
+            .with_columns([pl.col(c) * pl.col("_f") for c in ("close", "high", "low")])
+            .drop("_f"))
 
 
 def known_date(row_known_at: date, source: str, fiscal_year_end: date) -> date:

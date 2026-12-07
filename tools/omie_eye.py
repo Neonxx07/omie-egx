@@ -35,7 +35,7 @@ def _news() -> tuple[list[dict[str, str]], str]:
     from warehouse.egx_http import DAILY_REQUEST_BUDGET, CollectionLock, RequestLedger
 
     lock, ledger = CollectionLock(), RequestLedger()
-    if ledger.today() + 1 > DAILY_REQUEST_BUDGET:
+    if ledger.today() + 1 > min(DAILY_REQUEST_BUDGET, EGX_TOLERATED):  # 22: EGX's firewall, not our 40
         return [], "daily EGX request budget reached; disclosures not fetched"
     if not lock.acquire(wait_seconds=0):
         return [], "another EGX job holds the collection lock; disclosures not fetched"
@@ -358,7 +358,7 @@ def _fundamentals_feed() -> str:
         figure = "" if r["net_profit"] is None else f" net {'profit' if r['net_profit'] >= 0 else 'loss'} {abs(r['net_profit']):,.0f}"
         period = f" to {r['period_end']}" if r["period_end"] else ""
         shown.append(f"{who}{period}{figure}")
-    return note + f"; new on {latest}: " + "; ".join(shown) + ("" if fresh.height <= 8 else f" (+{fresh.height - 8} more)")
+    return note + f"; new on {str(latest)}: " + "; ".join(shown) + ("" if fresh.height <= 8 else f" (+{fresh.height - 8} more)")
 
 
 def _undervalued(held: set[str]) -> list[str]:
@@ -367,7 +367,7 @@ def _undervalued(held: set[str]) -> list[str]:
 
     from trader.value import value_screen
 
-    rows = value_screen(ROOT, quarantined_since=quarantine_dates(ROOT))  # type: ignore[arg-type]
+    rows = value_screen(ROOT, quarantined_since=quarantine_dates(ROOT))
     if not rows:
         return ["Undervaluation screen: no EGX stock-info history yet"]
     out = [f"UNDERVALUED by earnings yield (1 / P/E, EGX stock-info): {len(rows)} liquid, profitable stocks screened"]
@@ -444,7 +444,7 @@ def _index() -> str:
 
 
 def _listing_archive() -> str:
-    """D4: EGX listing/delisting notices (sections 11-13), up to 6 requests, before the price backfill."""
+    """EGX notice archive (sections 3, 4, 7, 11-13): up to 6 requests, 20 on Friday and Saturday; before the price backfill."""
     import contextlib
     import io
     import sys
@@ -452,9 +452,11 @@ def _listing_archive() -> str:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from omie_d4_listing_archive import main as listing_main
 
+    from datetime import date
+
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        listing_main(["--max-requests", "6"])
+    with contextlib.redirect_stdout(out):  # Friday and Saturday have no session: the archive gets the spare budget
+        listing_main(["--max-requests", "20" if date.today().weekday() in (4, 5) else "6"])
     lines = out.getvalue().splitlines()
     return f"EGX listing archive (D4): {lines[-1] if lines else 'no output'}"
 

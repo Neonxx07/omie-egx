@@ -23,7 +23,7 @@ from typing import Any
 
 import polars as pl
 
-from trader.value_quality import MIN_ELIGIBLE, VARIANTS, backtest, clean_market_cap
+from trader.value_quality import MIN_ELIGIBLE, VARIANTS, backtest, clean_market_cap, with_dividends
 
 ROOT = Path("egx_data")
 PERIODS: tuple[tuple[str, str, str], ...] = (
@@ -113,6 +113,8 @@ def main() -> None:
     parser.add_argument("--tbills", type=Path, required=True,
                         help="CSV with columns month (YYYY-MM),return")
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--total-return", action="store_true",
+                        help="addendum 4: month returns include cash dividends (D5)")
     args = parser.parse_args()
     root: Path = args.root
 
@@ -120,6 +122,9 @@ def main() -> None:
         root / "silver" / "fundamentals_annual" / "fundamentals_annual.parquet")
     daily = clean_market_cap(pl.read_parquet(
         root / "silver" / "mubasher_daily" / "mubasher_daily.parquet"))  # addendum 3
+    if args.total_return:
+        daily = with_dividends(daily, pl.read_parquet(
+            root / "silver" / "total_returns" / "total_return_daily.parquet"))
     tbills = _monthly_tbills(args.tbills)
     end = _last_full_month(date.today())
 
@@ -129,7 +134,7 @@ def main() -> None:
         for variant in VARIANTS
     ]
     table = pl.concat(frames, how="vertical")
-    out = root / "research" / f"b2vq_{date.today().isoformat()}.parquet"
+    out = root / "research" / f"b2vq{'_tr' if args.total_return else ''}_{date.today().isoformat()}.parquet"
     _write(table, out)
 
     print(f"B2-VQ from 2019-01 to {end:%Y-%m}: {table.height} month-variant rows -> {out}\n")
