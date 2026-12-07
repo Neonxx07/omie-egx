@@ -32,7 +32,7 @@ from omie_value import quarantine_dates  # noqa: E402
 
 from trader.eye import _index_series, _risk_free, load_owner_settings  # noqa: E402
 from trader.costs import BROKER_2026_LAW153  # noqa: E402
-from trader.paper import LEDGER_FILE, RULES, PaperLedger, advance, market_from_history, report  # noqa: E402
+from trader.paper import LEDGER_FILE, RULES, Market, PaperLedger, advance, fx_on, market_from_history, report  # noqa: E402
 
 #: Owner, 2026-11-14: every paper ledger trades at the Law 153/2026 stamp duty (0.05% per side) from now on.
 COSTS = BROKER_2026_LAW153
@@ -43,6 +43,58 @@ from trader.value_v2 import LEDGER_FILE_V2, RULES_V2, RULES_V2_SHA256, filed_val
 ROOT = Path("egx_data")
 STOCK_INFO = Path("silver") / "stock_info_history" / "stock_info_history.parquet"
 ANNOUNCEMENTS = Path("silver") / "statement_announcements" / "statement_announcements.parquet"
+
+
+def _rates(root: Path) -> dict[date, float]:
+    """Session -> EGP per USD from EGX's CASE30 / CASE30USD (D8)."""
+    import polars as pl
+    from warehouse.currency import egp_per_usd
+
+    path = root / "silver" / "index_daily" / "index_daily.parquet"
+    return egp_per_usd(pl.read_parquet(path)) if path.exists() else {}
+
+
+def _market(root: Path) -> Market:
+    return market_from_history(root / STOCK_INFO, _rates(root))
+
+
+def latest_line(root: Path, ledger: PaperLedger) -> list[str]:
+    """EGX's stock-info lags a session, so the ledger's last mark is a session behind the nightly
+    end-of-day closes (``eod_prices``). This values the same holdings at the newest EGX session,
+    beside the ledger, never in it. Holdings without a close that session keep the ledger's price."""
+    import polars as pl
+
+    lines = ledger.lines()
+    marks = [e for e in lines if e["event"] == "mark"]
+    path = root / "silver" / "eod_prices" / "eod_prices.parquet"
+    if not marks or not path.exists():
+        return []
+    eod = pl.read_parquet(path, columns=["isin", "session", "close", "traded"]).filter(pl.col("traded"))
+    newest = eod["session"].max()
+    last = marks[-1]
+    if not isinstance(newest, date) or newest <= date.fromisoformat(last["session"]):
+        return []
+    closes = dict(eod.filter(pl.col("session") == newest).select("isin", "close").iter_rows())
+    from warehouse.currency import quote_currencies
+
+    currencies, fx = quote_currencies(root), fx_on(_rates(root), newest)
+    after = lines[max(i for i, e in enumerate(lines) if e["event"] == "mark") + 1:]
+    recount = {e["isin"]: float(e["shares_after"]) for e in after if e["event"] == "currency_correction"}
+    value, priced = float(last["cash"]), 0
+    for isin, (n, ledger_price, _) in last["positions"].items():
+        if isin in recount:                 # D8 fix written after the last mark: its ledger price was dollars
+            n, ledger_price = recount[isin], None
+        c = closes.get(isin)
+        if c and currencies.get(isin) == "USD":
+            c = c * fx if fx else None
+        if c:
+            priced += 1
+        if not c and ledger_price is None:
+            return [f"  newest EGX session {newest}: {isin} has no EGP close that session; not valued"]
+        value += n * (c or ledger_price)
+    return [f"  newest EGX session {newest} (not yet in the ledger, which waits for EGX's stock-info): EGP "
+            f"{value:,.0f}, {value / last['value'] - 1:+.2%} on the last mark; {priced} of "
+            f"{len(last['positions'])} holdings priced that session"]
 
 
 def captured_closes(root: Path, source: str) -> dict[date, float]:
@@ -81,7 +133,7 @@ def assessment(root: Path = ROOT, *, today: date | None = None) -> tuple[str, li
     from trader.paper_monitor import assess, render
 
     lg = PaperLedger(root / LEDGER_FILE)
-    a = assess(lg, market_from_history(root / STOCK_INFO), egx70=captured_closes(root, "index-data-egx70"),
+    a = assess(lg, _market(root), egx70=captured_closes(root, "index-data-egx70"),
                market_watch=_market_watch(root), disclosures=_disclosures(root))
     return render(a, written=today or date.today()), a.integrity
 
@@ -111,7 +163,7 @@ def update(root: Path = ROOT) -> list[str]:
     lg = PaperLedger(root / LEDGER_FILE)
     days, close, _ = _index_series(root)
     written = advance(
-        lg, market_from_history(root / STOCK_INFO),
+        lg, _market(root),
         egx30=dict(zip(days, (float(x) for x in close))), egx70=captured_closes(root, "index-data-egx70"),
         risk_free=_risk_free(root, load_owner_settings(root)),
         screen=lambda: value_screen(root, quarantined_since=quarantine_dates(root)),
@@ -130,7 +182,7 @@ def update(root: Path = ROOT) -> list[str]:
                         + ("applied" if e["applied"] else "NOT applied (no matching price move): check it"))
         elif e["event"] in ("slot_in_cash", "pending_sale"):
             news.append(f"  {e['event'].replace('_', ' ')}: {e.get('ticker', e['isin'])} ({e['reason']})")
-    return report(lg) + news + save_assessments(root) + usd_line(root, lg) + update_v2(root) + update_10k(root)
+    return report(lg) + latest_line(root, lg) + news + save_assessments(root) + usd_line(root, lg) + update_v2(root) + update_10k(root)
 
 
 SETTINGS = Path("reference") / "owner_settings.json"
@@ -171,25 +223,20 @@ def approve_v2(words: str, root: Path = ROOT, *, today: date | None = None) -> s
 
 
 def usd_line(root: Path, ledger: PaperLedger) -> list[str]:
-    """The record in US dollars at the CBE rate on the first and last marks (RULES_V2 reported_also)."""
+    """The record in US dollars at EGX's rate on the first and last marks (RULES_V2 reported_also).
+
+    Until 2026-12-07 this read a Yahoo series in the database that stopped on 2026-10-08, so every
+    later mark used that day's rate; EGX's own daily rate (D8) is used now, at most 5 days old."""
     marks = [e for e in ledger.lines() if e["event"] == "mark"]
-    store = root.parent / "omie_egx.duckdb"
-    if len(marks) < 2 or not store.exists():
+    if len(marks) < 2:
         return []
-    import duckdb
-
-    def rate(day: str) -> float | None:
-        with duckdb.connect(str(store), read_only=True) as con:
-            row = con.execute("select value from macro_observations where series_id = 'EGP_PER_USD' and "
-                              "effective_date <= ? order by effective_date desc limit 1", [day]).fetchone()
-        return float(row[0]) if row else None
-
+    rates = _rates(root)
     first = next(m for m in marks if m["rebalance"])
-    a, b = rate(first["session"]), rate(marks[-1]["session"])
+    a, b = (fx_on(rates, date.fromisoformat(m["session"])) for m in (first, marks[-1]))
     if not a or not b:
-        return []
+        return ["  in US dollars: no EGX rate within 5 days of the first or last mark"]
     usd = (marks[-1]["value"] / b) / (first["value"] / a) - 1
-    return [f"  in US dollars (CBE rate {a:.2f} → {b:.2f}): portfolio {usd:+.1%}"]
+    return [f"  in US dollars (EGX rate {a:.2f} → {b:.2f}): portfolio {usd:+.1%}"]
 
 
 def update_v2(root: Path = ROOT, *, today: date | None = None) -> list[str]:
@@ -198,14 +245,14 @@ def update_v2(root: Path = ROOT, *, today: date | None = None) -> list[str]:
         return [f"  Paper portfolio v2: {why}"]
     lg = PaperLedger(root / LEDGER_FILE_V2)
     days, close, _ = _index_series(root)
-    advance(lg, market_from_history(root / STOCK_INFO),
+    advance(lg, _market(root),
             egx30=dict(zip(days, (float(x) for x in close))), egx70=captured_closes(root, "index-data-egx70"),
             risk_free=_risk_free(root, load_owner_settings(root)),
             screen=lambda: filed_value_screen(root, quarantined_since=quarantine_dates(root)),
             inputs={"stock_info_history_sha256": _sha256(root / STOCK_INFO),
                     "statement_announcements_sha256": _sha256(root / ANNOUNCEMENTS)}, rules=RULES_V2,
             costs=COSTS, costs_words=COSTS_WORDS)
-    return report(lg, RULES_V2) + usd_line(root, lg)
+    return report(lg, RULES_V2) + latest_line(root, lg) + usd_line(root, lg)
 
 
 #: The owner's 10k reality test (2026-11-14): v1's rules at EGP 10,000, its own ledger, so the gap
@@ -222,14 +269,14 @@ def update_10k(root: Path = ROOT) -> list[str]:
         return ["  Paper test EGP 10,000: no market data held yet"]
     lg = PaperLedger(root / LEDGER_FILE_10K)
     days, close, _ = _index_series(root)
-    advance(lg, market_from_history(root / STOCK_INFO),
+    advance(lg, _market(root),
             egx30=dict(zip(days, (float(x) for x in close))), egx70=captured_closes(root, "index-data-egx70"),
             risk_free=_risk_free(root, load_owner_settings(root)),
             screen=lambda: value_screen(root, quarantined_since=quarantine_dates(root)),
             inputs={"stock_info_history_sha256": _sha256(root / STOCK_INFO),
                     "statement_announcements_sha256": _sha256(root / ANNOUNCEMENTS)}, rules=RULES_10K,
             costs=COSTS, costs_words=COSTS_WORDS)
-    return ["  Paper test EGP 10,000:"] + report(lg, RULES_10K) + usd_line(root, lg)
+    return ["  Paper test EGP 10,000:"] + report(lg, RULES_10K) + latest_line(root, lg) + usd_line(root, lg)
 
 
 def currency_note(ledger_path: Path) -> list[str]:
@@ -246,6 +293,12 @@ def currency_note(ledger_path: Path) -> list[str]:
     marks = [x for x in lines if x.get("event") == "mark"]
     if not marks:
         return []
+    fixed = next((i for i, x in enumerate(lines) if x.get("event") == "currency_fix"), None)
+    if fixed is not None:
+        before = [x for x in lines[:fixed] if x.get("event") == "mark"]
+        since = before[-1]["session"] if before else "the start"
+        return [f"  dollar-quoted holdings are valued in pounds at EGX's daily rate after {since} (D8 fix, "
+                "2026-12-07); marks up to then took their dollar price as pounds and are left as written."]
     currencies = quote_currencies(ROOT)
     usd = [isin for isin in marks[-1].get("positions", {}) if currencies.get(isin) == "USD"]
     if not usd:

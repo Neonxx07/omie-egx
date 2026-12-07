@@ -258,3 +258,56 @@ def test_trades_after_the_change_pay_the_new_stamp(tmp_path: Path) -> None:
     buys = events(lg, "trade")
     assert len(buys) == 10
     assert all(b["cost"] == pytest.approx(order_cost(b["value"], BROKER_2026_LAW153)) for b in buys)
+
+
+# --- D8 currency fix (2026-12-07) -------------------------------------------------------------
+
+def test_dollar_closes_become_pounds_and_a_dollar_row_without_a_rate_is_left_out(tmp_path: Path) -> None:
+    import polars as pl
+
+    from trader.paper import market_from_history
+
+    rows = [{"isin": f"EGS{k:05d}C010", "trade_date": d, "close": 10.0, "listed_shares": 1e6,
+             "last_cash_dividend": None, "last_dividend_pay_date": None, "currency": "L.E"}
+            for d in (day(0), day(10)) for k in range(1, 51)]
+    rows += [{"isin": "USD01", "trade_date": d, "close": 2.0, "listed_shares": 1e6, "last_cash_dividend": 0.1,
+              "last_dividend_pay_date": None, "currency": "US$"} for d in (day(0), day(10))]
+    path = tmp_path / "info.parquet"
+    pl.DataFrame(rows, infer_schema_length=None).write_parquet(path)
+    mk = market_from_history(path, {day(0): 50.0})            # no rate within 5 days of day(10)
+    snap = mk[day(0)]["USD01"]
+    assert (snap.close, snap.native_close, snap.currency) == (100.0, 2.0, "USD") and snap.dividend == pytest.approx(5.0)
+    assert mk[day(0)]["EGS00001C010"].close == 10.0 and "USD01" not in mk[day(10)]
+
+
+def test_a_ledger_from_before_the_fix_recounts_its_dollar_shares_once(tmp_path: Path) -> None:
+    lg = ledger(tmp_path)
+    lg.append([{"event": "genesis", "rules": RULES, "rules_sha256": RULES_SHA256, "capital": 2000.0},
+               {"event": "formation", "id": "2026-11", "data_date": day(0), "decided_on": day(0), "selected": []},
+               # before the fix: EGP 2,000 "bought" 1,000 shares at the USD price 2.0 taken as pounds
+               {"event": "trade", "formation": "2026-11", "session": day(1), "isin": "USD01", "ticker": "U",
+                "side": "buy", "shares": 1000.0, "price": 2.0, "value": 2000.0, "cost": 0.0},
+               {"event": "rebalanced", "formation": "2026-11", "session": day(1)},
+               {"event": "mark", "session": day(1), "value": 2000.0, "cash": 0.0, "positions": {},
+                "tbill": 1.0, "rebalance": True}])
+    usd = {day(1): Snapshot(100.0, 1e6, currency="USD", native_close=2.0),      # rate 50
+           day(2): Snapshot(102.0, 1e6, currency="USD", native_close=2.0)}      # rate 51: the dollar rose 2%
+    mk = {d: {"USD01": s} for d, s in usd.items()}
+    run(lg, mk)
+    (fix,) = events(lg, "currency_correction")
+    assert fix["shares_before"] == 1000.0 and fix["shares_after"] == pytest.approx(20.0)
+    assert events(lg, "mark")[-1]["value"] == pytest.approx(2040.0)            # the dollar's 2% is now counted
+    run(lg, mk | {day(3): {"USD01": Snapshot(102.0, 1e6, currency="USD", native_close=2.0)}})
+    assert len(events(lg, "currency_correction")) == 1 and len(events(lg, "currency_fix")) == 1
+
+
+def test_a_holding_with_no_close_at_all_is_never_valued_at_zero(tmp_path: Path) -> None:
+    lg = ledger(tmp_path)
+    lg.append([{"event": "genesis", "rules": RULES, "rules_sha256": RULES_SHA256, "capital": 1000.0},
+               {"event": "currency_fix"},
+               {"event": "formation", "id": "2026-11", "data_date": day(0), "decided_on": day(0), "selected": []},
+               {"event": "trade", "formation": "2026-11", "session": day(1), "isin": "GONE", "ticker": "G",
+                "side": "buy", "shares": 10.0, "price": 10.0, "value": 100.0, "cost": 0.0},
+               {"event": "rebalanced", "formation": "2026-11", "session": day(1)}])
+    with pytest.raises(RuntimeError, match="no close held for GONE"):
+        run(lg, market([day(2)]))

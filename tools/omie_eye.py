@@ -558,6 +558,12 @@ def main() -> None:
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"paper portfolio failed: {type(exc).__name__}: {str(exc)[:80]}")
     try:
+        from omie_s23_forward import update as s23_update
+
+        brief.notes += s23_update()
+    except Exception as exc:  # noqa: BLE001
+        brief.notes.append(f"S23 forward journal failed: {type(exc).__name__}: {str(exc)[:80]}")
+    try:
         from omie_scoreboard import save_scoreboard
 
         brief.notes += save_scoreboard(ROOT)

@@ -36,6 +36,14 @@ How a month works:
 4. A **period close** at each rebalance: the month's return against the
    three benchmarks over the same sessions.
 
+**Currency (D8, fixed 2026-12-07).** About ten EGX listings are quoted in US dollars. Their
+closes and dividends are converted to pounds at that session's EGX rate (``rates``: CASE30 /
+CASE30USD, ``warehouse.currency.egp_per_usd``), at most ``FX_MAX_AGE_DAYS`` old; a dollar
+row with no such rate is left out (the stock counts as not traded that session), never
+valued as pounds. Ledgers written before the fix get one ``currency_correction`` per dollar
+position held: the shares the recorded EGP actually bought at each trade's rate. Cash was
+always right; earlier marks stay as written (they left out the dollar's move).
+
 Costs are the owner's broker schedule (``trader.costs.BROKER_2026``) on every
 order. Benchmarks are price indices (no dividends) and a gross T-bill yield
 (no tax), both said in the report. No ESTHMR input; no order is ever placed.
@@ -47,7 +55,7 @@ import bisect
 import hashlib
 import json
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -59,7 +67,7 @@ from trader.costs import BROKER_2026, BROKER_2026_LAW153, CostSchedule, order_co
 SCHEDULES: dict[str, CostSchedule] = {c.source: c for c in (BROKER_2026, BROKER_2026_LAW153)}
 from trader.value import ValueRow
 
-__all__ = ["LEDGER_FILE", "RULES", "RULES_SHA256", "PaperLedger", "Snapshot", "advance", "market_from_history",
+__all__ = ["LEDGER_FILE", "RULES", "RULES_SHA256", "Market", "PaperLedger", "Snapshot", "advance", "fx_on", "market_from_history",
            "report"]
 
 RULES: dict[str, Any] = {
@@ -87,6 +95,7 @@ LEDGER_FILE = Path("paper") / "value_top10_v1.jsonl"
 GENESIS = "0" * 64
 MIN_SESSION_ROWS = 50          # a trade date with fewer stock-info rows is a straggler, not a market session
 MIN_ADJUSTMENT = 0.05
+FX_MAX_AGE_DAYS = 5          # a dollar rate older than this (a long holiday at most) is not used
 SHARE_CHANGE_TOLERANCE = 0.005
 
 
@@ -97,14 +106,25 @@ class Snapshot:
     listed_shares: float | None = None
     dividend: float | None = None          # last cash dividend per share
     pay_date: date | None = None
+    currency: str = "EGP"                  # the quote currency; close and dividend are always in EGP
+    native_close: float | None = None      # the close as quoted, for a dollar listing
 
 
 #: session -> ISIN -> snapshot, only for securities that traded that session.
 Market = dict[date, dict[str, Snapshot]]
 
 
-def market_from_history(path: Path) -> Market:
-    """``silver/stock_info_history`` as a :data:`Market`; trade dates with few rows are dropped."""
+def fx_on(rates: Mapping[date, float], day: date) -> float | None:
+    """EGP per USD for ``day``: that session's, or the latest within ``FX_MAX_AGE_DAYS`` before it."""
+    earlier = [d for d in rates if d <= day and (day - d).days <= FX_MAX_AGE_DAYS]
+    return rates[max(earlier)] if earlier else None
+
+
+def market_from_history(path: Path, rates: Mapping[date, float]) -> Market:
+    """``silver/stock_info_history`` as a :data:`Market` in EGP; trade dates with few rows are dropped.
+
+    ``rates``: session -> EGP per USD. A dollar-quoted row without a rate is left out.
+    """
     import polars as pl
 
     if not path.exists():
@@ -114,8 +134,14 @@ def market_from_history(path: Path) -> Market:
     for r in hist.iter_rows(named=True):
         if r["close"] is None or r["close"] <= 0:
             continue
+        usd = "US" in str(r.get("currency") or "").upper()
+        fx = fx_on(rates, r["trade_date"]) if usd else 1.0
+        if fx is None:
+            continue
+        div = r["last_cash_dividend"]
         out.setdefault(r["trade_date"], {})[str(r["isin"])] = Snapshot(
-            float(r["close"]), r["listed_shares"], r["last_cash_dividend"], r["last_dividend_pay_date"])
+            float(r["close"]) * fx, r["listed_shares"], None if div is None else float(div) * fx,
+            r["last_dividend_pay_date"], "USD" if usd else "EGP", float(r["close"]) if usd else None)
     return {d: rows for d, rows in out.items() if len(rows) >= MIN_SESSION_ROWS}
 
 
@@ -186,6 +212,7 @@ class _State:
     tbill: float = 1.0
     last_mark: dict[str, Any] | None = None
     costs: CostSchedule = BROKER_2026                       # changed only by a recorded costs_changed event
+    fx_fixed: bool = False                                 # a currency_fix event is in the ledger
 
 
 def _replay(lines: list[dict[str, Any]]) -> _State:
@@ -217,6 +244,10 @@ def _replay(lines: list[dict[str, Any]]) -> _State:
                 s.shares[e["isin"]] *= float(e["ratio"])
         elif kind == "rebalanced":
             s.entered.add(e["formation"])
+        elif kind == "currency_correction":
+            s.shares[e["isin"]] = float(e["shares_after"])
+        elif kind == "currency_fix":
+            s.fx_fixed = True
         elif kind == "costs_changed":
             s.costs = SCHEDULES[e["source"]]
         elif kind == "mark":
@@ -242,7 +273,9 @@ def _value(state: _State, market: Market, sessions: list[date], day: date) -> tu
     total = state.cash
     for isin, n in sorted(state.shares.items()):
         close, seen = _last_close(market, sessions, isin, day)
-        price = close or 0.0
+        if close is None:                   # never value a holding at zero for want of a price
+            raise RuntimeError(f"no close held for {isin} on or before {day}")
+        price = close
         total += n * price
         held[isin] = [n, price, (day - seen).days if seen else None]
     return total, held
@@ -350,6 +383,8 @@ def advance(ledger: PaperLedger, market: Market, *, egx30: dict[date, float], eg
     if not sessions:
         ledger.append(events)
         return events
+    if not state.fx_fixed:
+        events += _currency_fix(lines, state, market)
 
     pending = next((f for f in state.formations if f["id"] not in state.entered), None)
     for day in sessions:
@@ -423,6 +458,41 @@ def advance(ledger: PaperLedger, market: Market, *, egx30: dict[date, float], eg
         events.append(_formation(month, latest, ledger.clock().date(), screen(), inputs or {}, int(rules["slots"])))
     ledger.append(events)
     return events
+
+
+def _currency_fix(lines: list[dict[str, Any]], state: _State, market: Market) -> list[dict[str, Any]]:
+    """D8 correction, once per ledger: a dollar position's shares as the recorded EGP bought them.
+
+    Before the fix a dollar close was taken as pounds, so a buy of EGP x recorded x / (USD price)
+    shares. The real count is that divided by the trade session's rate; share changes apply as
+    recorded. Nothing is written (and the fix is retried next run) if any trade's rate is missing.
+    """
+    out: list[dict[str, Any]] = []
+    for isin in sorted(state.shares):
+        snaps = [market[d][isin] for d in sorted(market) if isin in market[d]]
+        if not snaps or snaps[-1].currency != "USD":
+            continue
+        real = 0.0
+        for e in lines:
+            if e.get("isin") != isin:
+                continue
+            if e["event"] == "trade":
+                snap = market.get(date.fromisoformat(str(e["session"])), {}).get(isin)
+                if snap is None or not snap.native_close:
+                    return []
+                fx = snap.close / snap.native_close
+                real += (1 if e["side"] == "buy" else -1) * float(e["shares"]) / fx
+                real = 0.0 if real <= 1e-9 else real
+            elif e["event"] == "share_change" and e["applied"]:
+                real *= float(e["ratio"])
+        out.append({"event": "currency_correction", "session": state.last_session, "isin": isin,
+                    "ticker": state.tickers.get(isin), "shares_before": state.shares[isin], "shares_after": real,
+                    "reason": "D8: dollar closes were taken as pounds; shares re-counted at each trade's EGP/USD rate"})
+        state.shares[isin] = real
+    out.append({"event": "currency_fix", "applies_from": "the next session marked",
+                "rule": f"dollar closes and dividends in EGP at the session's EGX rate, at most {FX_MAX_AGE_DAYS} days old"})
+    state.fx_fixed = True
+    return out
 
 
 def _entry_after(formation: dict[str, Any]) -> date:

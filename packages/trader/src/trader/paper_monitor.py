@@ -29,8 +29,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from trader.costs import order_cost
-from trader.paper import RULES_SHA256, Market, PaperLedger
+from trader.costs import BROKER_2026, order_cost
+from trader.paper import RULES_SHA256, SCHEDULES, Market, PaperLedger
 
 __all__ = ["Assessment", "MIN_PERIODS_FOR_EVIDENCE", "assess", "render"]
 
@@ -67,17 +67,28 @@ def assess(ledger: PaperLedger, market: Market, *, egx70: dict[date, float],
         a.integrity.append("the ledger's rules hash is not the frozen rules' hash")
     a.checks.append(f"hash chain over {len(lines)} lines; rules hash {RULES_SHA256[:12]}…")
     trades = [e for e in lines if e["event"] == "trade"]
-    for t in trades:
+    schedule, fx_fixed = BROKER_2026, False
+    for t in lines:
+        # the ledger's own recorded changes decide which schedule and which currency a trade used
+        if t["event"] == "costs_changed":
+            schedule = SCHEDULES[t["source"]]
+        elif t["event"] == "currency_fix":
+            fx_fixed = True
+        if t["event"] != "trade":
+            continue
         day = date.fromisoformat(t["session"])
         snap = market.get(day, {}).get(t["isin"])
-        if snap is None:
+        quoted = snap.native_close if snap is not None and snap.native_close and not fx_fixed else None
+        ref = quoted if quoted is not None else snap.close if snap is not None else None
+        if ref is None:
             a.integrity.append(f"{t['ticker']} {t['side']} on {day}: no stock-info close held for that session")
-        elif abs(snap.close - float(t["price"])) > PRICE_TOLERANCE:
+        elif abs(ref - float(t["price"])) > PRICE_TOLERANCE:
             a.integrity.append(f"{t['ticker']} {t['side']} on {day}: price {t['price']} but stock-info says "
-                               f"{snap.close}")
-        if abs(order_cost(float(t["value"])) - float(t["cost"])) > 1e-6:
+                               f"{ref}")
+        fee = order_cost(float(t["value"]), schedule)
+        if abs(fee - float(t["cost"])) > 1e-6:
             a.integrity.append(f"{t['ticker']} {t['side']} on {day}: fee {t['cost']:.2f} is not the schedule's "
-                               f"{order_cost(float(t['value'])):.2f}")
+                               f"{fee:.2f}")
         if abs(float(t["shares"]) * float(t["price"]) - float(t["value"])) > 1e-6:
             a.integrity.append(f"{t['ticker']} {t['side']} on {day}: shares x price is not the value")
         mw = (market_watch or {}).get(t["isin"], {}).get(day)
@@ -99,6 +110,8 @@ def assess(ledger: PaperLedger, market: Market, *, egx70: dict[date, float],
             cash += float(e["net"])
         elif e["event"] == "share_change" and e["applied"]:
             shares[e["isin"]] *= float(e["ratio"])
+        elif e["event"] == "currency_correction":
+            shares[e["isin"]] = float(e["shares_after"])
         elif e["event"] == "mark":
             if abs(cash - float(e["cash"])) > 0.01:
                 a.integrity.append(f"mark {e['session']}: cash {e['cash']:.2f}, rebuilt {cash:.2f}")

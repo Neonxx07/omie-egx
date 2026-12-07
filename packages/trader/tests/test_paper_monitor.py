@@ -91,3 +91,25 @@ def test_before_entry_the_assessment_says_so(tmp_path: Path) -> None:
     lg = build(tmp_path, {DAYS[0]: 10.0})
     a = assess(lg, market({DAYS[0]: 10.0}), egx70={})
     assert a.integrity == [] and "No position held yet" in render(a, written=DAYS[0])
+
+
+def test_fees_follow_the_ledgers_recorded_cost_change(tmp_path: Path) -> None:
+    from trader.costs import BROKER_2026_LAW153
+    lg = PaperLedger(tmp_path / "p.jsonl", clock=lambda: datetime(2026, 11, 1, tzinfo=timezone.utc))
+    prices = {DAYS[0]: 10.0, DAYS[1]: 10.0}
+    advance(lg, market(prices), egx30={d: 100.0 for d in prices}, egx70={}, risk_free=lambda d: 0.0,
+            screen=lambda: [row(k) for k in range(1, 16)], costs=BROKER_2026_LAW153, costs_words="test")
+    assert assess(lg, market(prices), egx70={}).integrity == []
+
+
+def test_trades_before_the_currency_fix_are_checked_in_the_quoted_currency(tmp_path: Path) -> None:
+    from trader.costs import order_cost
+    from trader.paper import RULES, RULES_SHA256
+    lg = PaperLedger(tmp_path / "p.jsonl", clock=lambda: datetime(2026, 11, 1, tzinfo=timezone.utc))
+    trade = {"event": "trade", "isin": "EGS00001C010", "ticker": "S01", "side": "buy", "session": DAYS[1].isoformat(),
+             "price": 10.0, "shares": 100.0, "value": 1000.0, "cost": order_cost(1000.0)}
+    lg.append([{"event": "genesis", "rules": RULES, "rules_sha256": RULES_SHA256, "capital": 100_000.0}, trade])
+    usd = {DAYS[1]: {"EGS00001C010": Snapshot(500.0, 1e6, currency="USD", native_close=10.0)}}
+    assert not [x for x in assess(lg, usd, egx70={}).integrity if "price" in x], "quoted dollars before the fix"
+    lg.append([{"event": "currency_fix"}, {**trade, "price": 500.0, "value": 50_000.0, "cost": order_cost(50_000.0)}])
+    assert not [x for x in assess(lg, usd, egx70={}).integrity if "price" in x], "pounds after the fix"
