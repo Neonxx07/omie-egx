@@ -101,3 +101,10 @@ def test_a_stated_unit_on_the_form_is_applied() -> None:
                       "Audit Status : Reviewed"}
     a = parse_announcement(row)
     assert a.net_profit == 2_898_967_000.0 and a.comparative_net_profit == 2_860_149_000.0 and a.scope == "consolidated"
+
+
+def test_an_impossible_period_date_is_dropped_not_guessed() -> None:
+    bad = {**RESULTS, "content": str(RESULTS["content"]).replace("30/06/2025", "31/13/2025")}
+    a = parse_announcement(bad)
+    assert (a.period_start, a.period_end) == ("2026-01-01", "2026-06-30"), "the good period still reads"
+    assert a.comparative_start is None and a.comparative_end is None

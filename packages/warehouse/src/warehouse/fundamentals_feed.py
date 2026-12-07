@@ -68,8 +68,12 @@ class Announcement:
     pdf_path: str | None
 
 
-def _iso(d: str, m: str, y: str) -> str:
-    return date(int(y), int(m), int(d)).isoformat()
+def _iso(d: str, m: str, y: str) -> str | None:
+    """None for a date that cannot exist (EGX form 87269, 2010: "31/13/2009"): never guessed."""
+    try:
+        return date(int(y), int(m), int(d)).isoformat()
+    except ValueError:
+        return None
 
 
 def _signed(label: str, value: str) -> float | None:
@@ -112,7 +116,9 @@ def parse_announcement(row: dict[str, Any]) -> Announcement:
     for label, value in fields:
         p = _PERIOD.search(value)
         if label.lower().startswith("f/s") and p:
-            periods.append((label, _iso(*p.group(1, 2, 3)), _iso(*p.group(4, 5, 6))))
+            start, end = _iso(*p.group(1, 2, 3)), _iso(*p.group(4, 5, 6))
+            if start and end:
+                periods.append((label, start, end))
         elif "net" in label.lower() and ("profit" in label.lower() or "loss" in label.lower()):
             amounts.append((label, _signed(label, value)))
     current = [a for a in amounts if "comparative" not in a[0].lower()]
