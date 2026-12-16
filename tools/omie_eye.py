@@ -646,8 +646,13 @@ def main() -> None:
         from omie_insiders import save as save_insiders
 
         brief.notes.append(save_insiders(ROOT))
+        from omie_insiders import pending_pdfs
+        from omie_s25_insiders import due, run as s25_run
+
+        if due(pending_pdfs(ROOT), date.today()):  # S25 prereg: runs once, by itself, at its trigger
+            brief.notes += [f"S25 insider-buying study (pre-registered): {x}" for x in s25_run()]
     except Exception as exc:  # noqa: BLE001
-        brief.notes.append(f"insider trades table failed: {type(exc).__name__}: {str(exc)[:80]}")
+        brief.notes.append(f"insider trades table or S25 failed: {type(exc).__name__}: {str(exc)[:80]}")
     _lap("insider trades")
     try:
         brief.notes.append(snapshot(ROOT, brief.as_of))

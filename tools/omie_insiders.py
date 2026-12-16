@@ -129,6 +129,12 @@ def fetch_pdfs(root: Path, fetch_bytes, *, max_requests: int, room=lambda: True)
     return read, len(todo) - read, reason
 
 
+def pending_pdfs(root: Path) -> int:
+    """Bulletin PDFs not yet held (the S25 trigger)."""
+    held = _done(root / "silver" / "insider_trades" / "pdf_bulletins.jsonl")
+    return sum(1 for b in _bulletins(_rows(root / "raw" / "bff" / "egx")) if b["pdf"] and b["code"] not in held)
+
+
 def build(raw: Path = RAW) -> pl.DataFrame:
     rows = _rows(raw)
     names = name_map(rows)

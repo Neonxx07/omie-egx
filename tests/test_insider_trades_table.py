@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
 from omie_insiders import build, fetch_pdfs  # noqa: E402
+from omie_s25_insiders import due  # noqa: E402
 
 
 def _archive(root: Path) -> Path:
@@ -68,3 +69,10 @@ def test_the_table_merges_inline_and_pdf_rows_and_leaves_dual_listings_unmatched
     assert got == [(1, "2018-06-27", "Example Mills", "EGS00000001A", "inline"),
                    (1, "2018-06-27", "Twin Bank", None, "inline"),
                    (2, "2026-06-30", "EXAMPLE MILLS", "EGS00000001A", "pdf")]
+
+
+def test_s25_runs_only_at_its_trigger() -> None:
+    from datetime import date
+
+    assert not due(5, date(2027, 9, 29))
+    assert due(5, date(2027, 9, 30)) and due(0, date(2027, 1, 1))

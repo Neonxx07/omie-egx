@@ -1,6 +1,8 @@
 """Insider bulletin parsing -- SYNTHETIC bulletins in EGX's two printed forms."""
 
-from trader.insiders import inline_trades, pdf_trades, role, side
+from datetime import date
+
+from trader.insiders import buying_starts, inline_trades, pdf_trades, role, side
 
 INLINE = ("Company Name : Example Mills<br />Position : Board Member  <br />Type of Transaction : Buy<br />"
           "Volume : 30,000<br /><br />Company Name : Sample &amp; Sons<br />Position : Related Parties <br />"
@@ -36,3 +38,15 @@ def test_roles_and_sides_fold_the_printed_variants() -> None:
                               "The Reward and Motivation System", "main shreholder", "Auditor")] == [
         "related", "related", "insider", "major_holder", "employee_scheme", "major_holder", "other"]
     assert (side(" Buy "), side("bbuy"), side("SELL"), side("25000")) == ("buy", "buy", "sell", None)
+
+
+def test_a_buying_start_needs_a_quiet_90_days_and_buying_at_least_selling() -> None:
+    d = date
+    rows = [("A", d(2020, 1, 1), 100, 0),     # start
+            ("A", d(2020, 2, 1), 50, 0),      # 31 days later: same episode
+            ("A", d(2020, 6, 1), 10, 500),    # quiet since Feb but net seller: no start, yet it resets the gap
+            ("A", d(2020, 7, 1), 100, 0),     # 30 days after a buy: no start
+            ("A", d(2020, 12, 1), 100, 0),    # 153 days after the last buy: start
+            ("B", d(2020, 3, 1), 0, 900),     # sells only: never an event
+            ("B", d(2020, 3, 2), 5, 5)]       # equal: start
+    assert buying_starts(rows) == [("A", d(2020, 1, 1)), ("A", d(2020, 12, 1)), ("B", d(2020, 3, 2))]

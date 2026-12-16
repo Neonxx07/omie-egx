@@ -13,9 +13,14 @@ trader name (EGX prints neither). Pure functions; no network.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
+from datetime import date, timedelta
 from typing import Any
 
-__all__ = ["inline_trades", "pdf_trades", "role", "side"]
+__all__ = ["GAP_DAYS", "buying_starts", "inline_trades", "pdf_trades", "role", "side"]
+
+#: S25: a buy starts a new episode when the company had no insider or related buy in the 90 days before.
+GAP_DAYS = 90
 
 _TAGS = re.compile(r"<[^>]+>")
 _FIELD = re.compile(r"(Company Name|Position|Type of Transaction|Volume)\s*:\s*([^\n]*)", re.I)
@@ -72,3 +77,19 @@ def pdf_trades(text: str) -> list[dict[str, Any]]:
     return [{"company": m["company"].strip(), "position": m["position"], "role": role(m["position"]),
              "side": m["side"].lower(), "shares": int(m["shares"].replace(",", ""))}
             for m in _PDF_ROW.finditer(t)]
+
+
+def buying_starts(bulletins: Iterable[tuple[str, date, int, int]], gap_days: int = GAP_DAYS) -> list[tuple[str, date]]:
+    """S25 events: (isin, day) of each bulletin where insiders and related parties bought, bought at least as
+    many shares as they sold, and had bought nothing in the ``gap_days`` before. Input rows are
+    (isin, publication day, shares bought, shares sold) per bulletin, insider and related roles only.
+    Any buy, even a net-sell bulletin's, resets the gap: a start must follow a quiet period."""
+    out: list[tuple[str, date]] = []
+    last: dict[str, date] = {}
+    for isin, day, bought, sold in sorted(bulletins):
+        if bought <= 0:
+            continue
+        if (isin not in last or day - last[isin] > timedelta(days=gap_days)) and bought >= sold:
+            out.append((isin, day))
+        last[isin] = day
+    return out
