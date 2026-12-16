@@ -211,12 +211,23 @@ def _results_history() -> str:
             run = backfill_results(w, fetcher.fetch, max_requests=results_share,
                                    room=lambda: ledger.today() + 1 <= EGX_TOLERATED)
             done = len(list(archive_dir(w).glob("*.done")))
+            # 2026-12-16: the insider-trade PDFs (whale agent) take the disclosure share first, newest first;
+            # the disclosure archive gets whatever they leave, and all of it once none are left.
+            from omie_insiders import fetch_pdfs, pdf_fetcher
+
+            pdf_read, pdf_left, pdf_stop = fetch_pdfs(ROOT, pdf_fetcher(ledger),
+                                                      max_requests=RESULTS_PER_NIGHT - run.requests,
+                                                      room=lambda: ledger.today() + 1 <= EGX_TOLERATED)
             disclosures = None
-            if run.requests < RESULTS_PER_NIGHT:
-                disclosures = backfill_disclosures(w, fetcher.fetch, max_requests=RESULTS_PER_NIGHT - run.requests,
+            if run.requests + pdf_read < RESULTS_PER_NIGHT:
+                disclosures = backfill_disclosures(w, fetcher.fetch,
+                                                   max_requests=RESULTS_PER_NIGHT - run.requests - pdf_read,
                                                    room=lambda: ledger.today() + 1 <= EGX_TOLERATED)
     finally:
         lock.release()
+    if pdf_read or pdf_stop:
+        return (f"EGX insider-trade bulletins: {pdf_read} read tonight, {pdf_left} left"
+                + (f"; {pdf_stop}" if pdf_stop else ""))
     if disclosures is not None:
         from warehouse.results_history import DISCLOSURE_SECTION_IDS, disclosure_dir
         held = sum(len(list(disclosure_dir(w, s).glob("*.done"))) for s in DISCLOSURE_SECTION_IDS)
@@ -631,6 +642,13 @@ def main() -> None:
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"corporate-action watch failed: {type(exc).__name__}: {str(exc)[:80]}")
     _lap("corporate-action watch")
+    try:
+        from omie_insiders import save as save_insiders
+
+        brief.notes.append(save_insiders(ROOT))
+    except Exception as exc:  # noqa: BLE001
+        brief.notes.append(f"insider trades table failed: {type(exc).__name__}: {str(exc)[:80]}")
+    _lap("insider trades")
     try:
         brief.notes.append(snapshot(ROOT, brief.as_of))
     except Exception as exc:  # noqa: BLE001

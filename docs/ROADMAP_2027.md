@@ -476,6 +476,11 @@ Cards use OMIE's own data only (ESTHMR is never an input, ADR 0053). No model se
       (2026-11-28: cards and holdings lines read the fundamentals findings and today's movement
       levels. Macro = the market-rule line (C8). Whale waits: no insider table yet, the disclosure
       archive is still downloading, and rule 2 keeps insider notices forward-only.)
+      2026-12-16: insider data built: `silver/insider_trades` (`trader.insiders`, `tools/omie_insiders.py`).
+      2017-04..2020-04 comes from the bulletins' own text (5,594 trades, 97% matched to an ISIN). The
+      2020-on English PDFs are read in memory, newest first, from the nightly disclosure share of 8
+      (about 1,860 left); the disclosure archive resumes after them. Next: a pre-registered
+      "insiders buying" study once 2020-on is held. It stays forward-only and must be registered before any test.
 
 ## 12. Last addition: news through the Claude API (owner, 2026-11-22)
 
