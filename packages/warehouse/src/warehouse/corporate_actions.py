@@ -362,7 +362,8 @@ def collect_eodhd_actions(
     Yahoo's are, and applied only when consistent: EODHD's calendar carried
     an artifact in 23% of audited events (``docs/audits/2026-08-24-split-
     artifacts.md``). A security whose calendar is empty gets one
-    ``none_listed`` row, so it counts as checked rather than unknown.
+    ``none_listed`` row, so it counts as checked rather than unknown. A symbol EODHD does not hold
+    (the loader's error has ``not_found``) gets one ``not_covered`` row: not asked again, never checked.
     Merged into the file: rows for the securities fetched are replaced.
     """
     import polars as pl
@@ -372,11 +373,21 @@ def collect_eodhd_actions(
     rows: list[dict[str, Any]] = []
     fetched: list[str] = []
     failed: dict[str, str] = {}
+    not_covered: list[str] = []
     for isin, ticker in securities:
         try:
             splits = load(ticker)
         except Exception as error:  # noqa: BLE001 - one dead ticker must not end the run
-            failed[isin] = f"{type(error).__name__}"
+            if getattr(error, "not_found", False):
+                # EODHD holds no such symbol: recorded once so it is not asked again each night;
+                # it stays unchecked (build_adjusted_prices ignores not_covered rows)
+                not_covered.append(isin)
+                rows.append({"isin": isin, "ticker": ticker, "kind": "not_covered", "ex_date": None,
+                             "factor": None, "egx_implied_factor": None, "check_status": "not_covered",
+                             "checked_session": None, "apply": False,
+                             "source": EODHD_SOURCE, "ingestion_run_id": run_id})
+            else:
+                failed[isin] = f"{type(error).__name__}"
             continue
         fetched.append(isin)
         raw = {r["trade_date"]: r["close"] for r in
@@ -402,14 +413,14 @@ def collect_eodhd_actions(
     frame = pl.DataFrame(rows, schema=schema)
     target = eodhd_actions_path(warehouse)
     if target.exists():
-        frame = pl.concat([pl.read_parquet(target).filter(~pl.col("isin").is_in(fetched)), frame])
+        frame = pl.concat([pl.read_parquet(target).filter(~pl.col("isin").is_in(fetched + not_covered)), frame])
     frame = frame.sort(["isin", "ex_date"], nulls_last=True)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".parquet.tmp")
     frame.write_parquet(temporary)
     temporary.replace(target)
     events = frame.filter((pl.col("kind") == "split_or_bonus") & pl.col("isin").is_in(fetched))
-    return {"fetched": fetched, "failed": failed,
+    return {"fetched": fetched, "failed": failed, "not_covered": not_covered,
             "consistent": int((events["check_status"] == "consistent").sum()),
             "inconsistent": int((events["check_status"] == "inconsistent").sum())}
 
@@ -436,7 +447,7 @@ def build_adjusted_prices(warehouse: Warehouse) -> dict[str, Any]:
     actions = pl.read_parquet(actions_path)
     # EODHD's calendar counts only where Yahoo has none: Yahoo stays first.
     if eodhd_actions_path(warehouse).exists():
-        second = pl.read_parquet(eodhd_actions_path(warehouse))
+        second = pl.read_parquet(eodhd_actions_path(warehouse)).filter(pl.col("kind") != "not_covered")
         actions = pl.concat([actions, second.filter(~pl.col("isin").is_in(actions["isin"].unique()))])
     checked = set(actions["isin"].unique().to_list())
     applied = actions.filter((pl.col("kind") == "split_or_bonus") & pl.col("apply"))

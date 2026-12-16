@@ -99,7 +99,15 @@ class HttpClient(Protocol):
 
 
 class EodhdError(Exception):
-    """An EODHD request failed. The message is always redacted."""
+    """An EODHD request failed. The message is always redacted.
+
+    ``not_found`` is True when EODHD answered 404: it holds no such symbol (AIHC.EGX, 2026-12-08),
+    which a caller can record once instead of retrying every night.
+    """
+
+    def __init__(self, message: str | None, *, not_found: bool = False) -> None:
+        super().__init__(message)
+        self.not_found = not_found
 
 
 #: Keys EODHD uses to return a message instead of data. A free-tier request
@@ -386,6 +394,7 @@ class EodhdAdapter:
     def _get(self, params: dict[str, str], path: str, base_url: str | None = None) -> Any:
         url = f"{base_url or self._base_url}/{path}"
         failure: str | None = None
+        response: Any = None
         try:
             response = self._session.get(url, params=params, timeout=30)
             response.raise_for_status()
@@ -394,6 +403,7 @@ class EodhdAdapter:
             # Only the redacted text escapes this block. The original
             # exception object is not retained.
             failure = redact(f"EODHD request failed for {path}: {exc}", self._api_key)
+            not_found = getattr(response, "status_code", None) == 404
 
         # Raised *outside* the except block on purpose. `raise ... from None`
         # clears __cause__ but leaves __context__ pointing at the original
@@ -402,7 +412,7 @@ class EodhdAdapter:
         # and debuggers walk the chain regardless. Raising here means there
         # is no active exception to attach, so __context__ is None and the
         # key is unreachable.
-        raise EodhdError(failure)
+        raise EodhdError(failure, not_found=not_found)
 
     # ---- run -----------------------------------------------------------
 

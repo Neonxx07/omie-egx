@@ -35,6 +35,11 @@ FORWARD_START = date(2026, 12, 31)
 RULES = {"flags": {k: [list(x) for x in v] for k, v in S23_FLAGS.items()}, "top_gainers": TOP_GAINERS,
          "became_expensive": BECAME_EXPENSIVE, "horizon_sessions": g.H, "entry": "close of the session after",
          "benchmark": "equal-weighted market (omie_gaps.load().ew); also the universe's average stock",
+         "also_reported": "excess vs EGX30 TR, EGX70 EWI, EGX100 EWI (price indices); stock drawdown; "
+                          "by sector and liquidity third at formation; value third of flagged stocks",
+         "cost_round_trip": g.COST,
+         "verdict": "none before 4 quarters of outcomes; then the S23 avoid rule (mean and 90% interval "
+                    "below the average stock) judged on forward quarters only",
          "doc": "docs/research/atlas/s23_followups_results_2026-12-07.md"}
 RULES_SHA256 = hashlib.sha256(json.dumps(RULES, sort_keys=True).encode()).hexdigest()
 
@@ -54,10 +59,13 @@ def formation(mk: g.Market, j: int, j_year_ago: int | None) -> dict[str, Any]:
     before = g._pcts({i: x["value"] for i, x in g.features(mk, j_year_ago).items()}) if j_year_ago is not None else {}
     flags = s23_flags(cuts, rs3, g._pcts({i: x["value"] for i, x in feats.items()}), before)
     flagged = {i for v in flags.values() for i in v}
+    liquidity = g.terciles({i: float(np.median(mk.value[mk.isins.index(i), max(0, j - 59): j + 1])) for i in feats})
     # value third of each flagged stock: lets the record test, forward, the cheap-vs-rest split seen on 2026-12-07
     return {"event": "formation", "session": mk.grid[j].isoformat(), "rules_sha256": RULES_SHA256,
             "universe": sorted(feats), "flags": flags,
-            "value_third": {i: cuts["value"][i] for i in sorted(flagged) if i in cuts["value"]}, "data": mk.note}
+            "value_third": {i: cuts["value"][i] for i in sorted(flagged) if i in cuts["value"]},
+            "liquidity_third": {i: liquidity[i] for i in sorted(feats) if i in liquidity},
+            "sector": {i: mk.sectors.get(i, "") for i in sorted(feats)}, "data": mk.note}
 
 
 def today_page() -> Path:
@@ -99,24 +107,53 @@ def outcome(mk: g.Market, f: dict[str, Any]) -> dict[str, Any] | None:
     e0, e1 = j + 1, j + 1 + g.H
     if e1 >= len(mk.grid):
         return None
-    m = window_return(mk.ew, e0, e1)
-    ex: dict[str, float] = {}
+    bench = {"market": mk.ew, "egx30_tr": mk.egx30_tr, **mk.egx_ewi}
+    b_ret = {k: window_return(v, e0, e1) for k, v in bench.items()}
+    stock: dict[str, dict[str, float | None]] = {}
     for i in f["universe"]:
-        if i in mk.isins and m is not None:
-            k = mk.isins.index(i)
-            s = window_return(mk.tr[k], e0, e1, mk.traded[k])
-            if s is not None:
-                ex[i] = s - m
-    base = float(np.mean(list(ex.values()))) if ex else None
+        if i not in mk.isins or b_ret["market"] is None:
+            continue
+        k = mk.isins.index(i)
+        s = window_return(mk.tr[k], e0, e1, mk.traded[k])
+        if s is None:
+            continue
+        path = mk.tr[k, e0: e1 + 1]
+        stock[i] = {"return": s, **{f"vs_{b}": (s - r if r is not None else None) for b, r in b_ret.items()},
+                    "drawdown": float((path / np.fmax.accumulate(path) - 1).min())}
+    base = float(np.mean([x["vs_market"] for x in stock.values()])) if stock else None
+
+    def summary(members: list[str]) -> dict[str, Any]:
+        v = [stock[i] for i in members if i in stock]
+        ex = np.array([x["vs_market"] for x in v], dtype=float)
+        if not len(ex):
+            return {"n": 0, "of": len(members)}
+        vs_avg = float(ex.mean()) - base if base is not None else None
+        out: dict[str, Any] = {"n": len(ex), "of": len(members), "mean_excess": float(ex.mean()),
+                               "median_excess": float(np.median(ex)), "share_below_market": float((ex < 0).mean()),
+                               "mean_vs_average_stock": vs_avg,
+                               "switch_gain_after_cost": None if vs_avg is None else -vs_avg - g.COST,
+                               "median_drawdown": float(np.median([x["drawdown"] for x in v]))}
+        for b in bench:
+            if b != "market":
+                vals = [x[f"vs_{b}"] for x in v if x.get(f"vs_{b}") is not None]
+                out[f"mean_vs_{b}"] = float(np.mean(vals)) if vals else None   # type: ignore[arg-type]
+        return out
+
     per_flag = {}
     for name, members in f["flags"].items():
-        v = [ex[i] for i in members if i in ex]
-        per_flag[name] = {"n": len(v), "of": len(members), "mean_excess": float(np.mean(v)) if v else None,
-                          "median_excess": float(np.median(v)) if v else None,
-                          "mean_vs_average_stock": float(np.mean(v)) - base if v and base is not None else None}
+        row = summary(members)
+        row["by_liquidity_third"] = {str(t): summary([i for i in members if f.get("liquidity_third", {}).get(i) == t])
+                                     for t in range(3)}
+        sectors = sorted({f.get("sector", {}).get(i, "") for i in members})
+        row["by_sector"] = {sec: summary([i for i in members if f.get("sector", {}).get(i, "") == sec]) for sec in sectors}
+        if name.startswith("quality high"):
+            vt = f.get("value_third", {})
+            row["cheapest_third"] = summary([i for i in members if vt.get(i) == 2])
+            row["not_cheapest"] = summary([i for i in members if vt.get(i) in (0, 1)])
+        per_flag[name] = row
     return {"event": "outcome", "formation": f["session"], "entry": mk.grid[e0].isoformat(),
-            "exit": mk.grid[e1].isoformat(), "universe_scored": len(ex), "average_stock_excess": base,
-            "flags": per_flag, "per_stock_excess": ex}
+            "exit": mk.grid[e1].isoformat(), "universe_scored": len(stock), "average_stock_excess": base,
+            "benchmarks": b_ret, "flags": per_flag, "per_stock": stock}
 
 
 def run(journal: CardJournal, mk: g.Market, *, start: date = FORWARD_START) -> list[dict[str, Any]]:

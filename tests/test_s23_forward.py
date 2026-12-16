@@ -30,3 +30,12 @@ def test_outcome_and_next_quarter() -> None:
     assert not due([f("2026-12-31"), done("2026-12-31")], date(2027, 3, 30))
     assert due([f("2026-12-31"), done("2026-12-31")], date(2027, 4, 1))
     assert due([f("2027-09-30"), done("2027-09-30")], date(2028, 1, 2))   # across a year end
+
+
+def test_the_flag_definitions_are_frozen() -> None:
+    """Fixed 2026-12-08, before the first formation (2026-12-31). Changing a flag, a threshold, the
+    horizon, the cost or the benchmark changes this hash: that needs a new journal and a new
+    registration, never an edit of this one (s23_followups_results_2026-12-07.md)."""
+    from omie_s23_forward import RULES_SHA256
+
+    assert RULES_SHA256 == "811b20044ce4d06d12336df370cf47ce6abb9b353bc85017a37db3f1d69676b3"

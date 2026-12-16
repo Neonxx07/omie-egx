@@ -570,3 +570,19 @@ def test_a_split_calendar_failure_never_carries_the_key() -> None:
         make_adapter(session).fetch_splits("COMI")
 
     assert KEY not in str(caught.value) and caught.value.__context__ is None
+
+
+def test_a_404_is_marked_not_found_and_other_failures_are_not() -> None:
+    class Missing(FakeSession):
+        def get(self, url: str, params: dict[str, str] | None = None, *,
+                timeout: float | tuple[float | None, float | None] | None = None) -> FakeResponse:
+            r = FakeResponse([], RuntimeError(f"404 Client Error api_token={KEY}"))
+            r.status_code = 404
+            return r
+
+    with pytest.raises(EodhdError) as excinfo:
+        make_adapter(Missing()).fetch_splits("AIHC")
+    assert excinfo.value.not_found and KEY not in str(excinfo.value)
+    with pytest.raises(EodhdError) as other:
+        make_adapter(FakeSession(error=RuntimeError("timeout"))).fetch_splits("COMI")
+    assert not other.value.not_found

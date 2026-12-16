@@ -4,6 +4,8 @@
     .venv/bin/python tools/omie_s23_followups.py reversals   # what follows the top 5/10/20% three-month gainers
     .venv/bin/python tools/omie_s23_followups.py valuation   # loss risk by value, value x quality, kinds of "expensive"
     .venv/bin/python tools/omie_s23_followups.py earnings    # price and volume around results announcements
+    .venv/bin/python tools/omie_s23_followups.py transitions # S24-A: re-rating vs speculative expansion
+    .venv/bin/python tools/omie_s23_followups.py anticipation  # S24-B: what the market shows before results
 
 Every number here comes from 2019-2026 data S23 has already looked at (its 2023-2026 test included):
 **none of it is a new out-of-sample result**. A finding becomes evidence only through the forward
@@ -380,10 +382,186 @@ def earnings() -> list[str]:
     return out
 
 
+# --------------------------------------------------------------------------- S24 (plan: s24_transitions_anticipation_plan_2026-12-08.md)
+
+@cache
+def _mbe(t: date) -> dict[str, tuple[float, float | None, float | None]]:
+    """ISIN -> (market value, annual earnings, book equity) known on ``t``, EGP; the engine's plausibility
+    limits applied (earnings yield <= 1, book/price <= 10) so a mislabelled filing does not enter."""
+    import omie_fundamentals as f
+
+    out = {}
+    for c in f.companies(t, history=t <= date(2026, 11, 15)):
+        if not c.market_cap or c.market_cap <= 0:
+            continue
+        e = c.net_income if c.net_income is not None and abs(c.net_income) / c.market_cap <= 1.0 else None
+        b = c.equity if c.equity is not None and 0 < c.equity / c.market_cap <= 10.0 else None
+        out[c.isin] = (float(c.market_cap), e, b)
+    return out
+
+
+def transitions() -> list[str]:
+    p = enriched().filter(pl.col("gross").is_not_null()).sort("date")
+    dates = list(p["date"].unique().sort())
+    rows = []
+    for n, d in enumerate(dates):
+        if n < 4:
+            continue
+        now, then = _mbe(d), _mbe(dates[n - 4])
+        for i, (m1, e1, b1) in now.items():
+            if i not in then:
+                continue
+            m0, e0, b0 = then[i]
+            dm = m1 / m0 - 1
+            de = e1 / e0 - 1 if e0 and e1 and e0 > 0 and e1 > 0 else None
+            turned = e0 is not None and e1 is not None and e0 > 0 > e1
+            db = b1 / b0 - 1 if b0 and b1 else None
+            rows.append({"isin": i, "date": d, "dM": dm, "dE": de, "turned_negative": turned, "dB": db,
+                         "dPE": (1 + dm) / (1 + de) - 1 if de is not None else None,
+                         "dPB": (1 + dm) / (1 + db) - 1 if db is not None else None})
+    t = pl.DataFrame(rows, infer_schema_length=None).join(p, on=["isin", "date"])
+    t = t.with_columns(pl.col("p_quality").shift(4).over("isin", order_by="date").alias("q_4q"),
+                       pl.col("date").shift(4).over("isin", order_by="date").alias("d_4q"))
+    qfell = ((pl.col("date") - pl.col("d_4q")).dt.total_days().is_between(330, 400)
+             & (pl.col("q_4q") - pl.col("p_quality") >= 0.2))
+    groups = {
+        "healthy re-rating (price >= +30%, earnings >= +30%)": (pl.col("dM") >= 0.3) & (pl.col("dE") >= 0.3),
+        "speculative expansion (price >= +30%, earnings <= 0 or turned negative)":
+            (pl.col("dM") >= 0.3) & ((pl.col("dE") <= 0) | pl.col("turned_negative")),
+        "cheapening with growth (price <= 0, earnings >= +30%)": (pl.col("dM") <= 0) & (pl.col("dE") >= 0.3),
+        "expansion then deterioration (P/E >= +50%, quality fell >= 0.2)": (pl.col("dPE") >= 0.5) & qfell,
+        "P/B expansion without book growth (P/B >= +50%, book <= +10%)": (pl.col("dPB") >= 0.5) & (pl.col("dB") <= 0.1),
+    }
+    out = ["## S24-A. Valuation transitions (exploratory)\n",
+           f"{t.height} stock-quarters with both years known (market value, and earnings or book). "
+           "Demeaned excess over the next 63 sessions.\n", HEAD]
+    named = pl.lit(False)
+    for name, cond in groups.items():
+        named = named | cond.fill_null(False)
+        for per in ("discovery", "test"):
+            out.append(line(f"{name}, {per}", describe(_period(t.filter(cond), per), "demeaned")))
+    for per in ("discovery", "test"):
+        out.append(line(f"everything else, {per}", describe(_period(t.filter(~named), per), "demeaned")))
+    out.append(f"\n### P/E change thirds (top minus bottom, demeaned)\n\n{HEAD}")
+    pe = t.filter(pl.col("dPE").is_not_null()).with_columns(
+        (pl.col("dPE").rank().over("date") / pl.col("dPE").count().over("date") * 3).ceil().clip(1, 3).alias("third"))
+    for per in ("discovery", "test"):
+        x = _period(pe, per)
+        for k, w in ((1, "P/E fell most"), (2, "middle"), (3, "P/E rose most")):
+            out.append(line(f"{w}, {per}", describe(x.filter(pl.col("third") == k), "demeaned")))
+        top = x.filter(pl.col("third") == 3).group_by("date").agg(pl.col("demeaned").mean())
+        bot = x.filter(pl.col("third") == 1).group_by("date").agg(pl.col("demeaned").mean())
+        d = top.join(bot, on="date", suffix="_b").with_columns((pl.col("demeaned") - pl.col("demeaned_b")).alias("spread"))
+        if d.height > 1:
+            m, lo, hi = ci(d["spread"].to_numpy(), d["date"].to_list())
+            out.append(f"| spread top - bottom, {per} | {d.height} quarters | | {pct(m)} [{pct(lo)}, {pct(hi)}] | | | | |")
+    out.append("")
+    t.write_parquet(OUT / "transitions.parquet")
+    return out
+
+
+def _auc(pos: np.ndarray, neg: np.ndarray) -> float:
+    """P(a random 'good' value > a random 'bad' one), ties counted half (Mann-Whitney)."""
+    if not len(pos) or not len(neg):
+        return float("nan")
+    allv = np.concatenate([pos, neg])
+    _, inv, counts = np.unique(allv, return_inverse=True, return_counts=True)
+    order = allv.argsort().argsort().astype(float) + 1
+    ranks = (np.bincount(inv, weights=order) / counts)[inv]
+    return float((ranks[: len(pos)].sum() - len(pos) * (len(pos) + 1) / 2) / (len(pos) * len(neg)))
+
+
+def _auc_ci(x: pl.DataFrame, col: str, draws: int = 1000) -> tuple[float, float, float]:
+    """AUC of ``col`` for good vs bad results, and a 90% interval resampling whole months."""
+    x = x.filter(pl.col(col).is_not_null() & pl.col("good").is_not_null())
+    months = x["date"].dt.strftime("%Y-%m").to_numpy()
+    vals, good = x[col].to_numpy().astype(float), x["good"].to_numpy().astype(bool)
+    est = _auc(vals[good], vals[~good])
+    keys = np.unique(months)
+    idx = {k: np.where(months == k)[0] for k in keys}
+    rng = np.random.default_rng(23)
+    boots = []
+    for _ in range(draws):
+        pick = np.concatenate([idx[k] for k in rng.choice(keys, len(keys))])
+        boots.append(_auc(vals[pick][good[pick]], vals[pick][~good[pick]]))
+    lo, hi = np.nanquantile(boots, [0.05, 0.95])
+    return est, float(lo), float(hi)
+
+
+def anticipation() -> list[str]:
+    mk = g.load()
+    e = pl.read_parquet(OUT / "earnings_events.parquet")
+    idx = {i: k for k, i in enumerate(mk.isins)}
+    pre_vol, rs6 = [], []
+    for i, d in e.select("isin", "date").iter_rows():
+        k, j = idx[i], mk.grid.index(d)
+        before = np.median(mk.value[k, max(0, j - 65): j - 4])
+        pre_vol.append(float(np.median(mk.value[k, j - 4: j + 1]) / before) if before > 0 else None)
+        rs6.append(_rel(mk, k, j - 126, j))
+    e = e.with_columns(pl.Series("pre_volume", pre_vol, dtype=pl.Float64), pl.Series("rs_6m_pre", rs6, dtype=pl.Float64),
+                       pl.when(pl.col("kind").is_in(["up > 20%", "loss to profit"])).then(True)
+                       .when(pl.col("kind").is_in(["down > 20%", "profit to loss"])).then(False).otherwise(None).alias("good"))
+    # value/quality thirds: the last S23 quarter-end on or before the event (an engine run per event date is too costly)
+    panel = enriched().select("isin", "date", "t_value", "t_quality").sort("date")
+    e = e.sort("date").join_asof(panel.rename({"date": "qdate"}), left_on="date", right_on="qdate", by="isin",
+                                 strategy="backward")
+    e = e.with_columns([(pl.col(c).rank().over(pl.col("date").dt.year()) / pl.col(c).count().over(pl.col("date").dt.year())
+                         * 3).ceil().clip(1, 3).alias(f"{c}_third") for c in ("pre_20", "pre_volume")])
+    n_good, n_bad = int(e["good"].sum()), int((e["good"] == False).sum())  # noqa: E712
+    out = ["## S24-B. Earnings anticipation (exploratory)\n",
+           f"{e.height} announcements; good = profit up > 20% or loss to profit ({n_good}), "
+           f"bad = down > 20% or profit to loss ({n_bad}).\n",
+           "### 1-2. Does the move or the volume before the announcement tell the result?\n",
+           "| measure | period | AUC good vs bad [90%] | P(good) low third | middle | high third |", "|---|---|---|---|---|---|"]
+    for col, third in (("pre_20", "pre_20_third"), ("pre_5", None), ("pre_volume", "pre_volume_third"),
+                       ("rs_6m_pre", None)):
+        for per in ("discovery", "test"):
+            x = _period(e, per)
+            a, lo, hi = _auc_ci(x, col)
+            share = ["", "", ""] if third is None else [
+                f"{x.filter((pl.col(third) == k) & pl.col('good').is_not_null())['good'].to_numpy().mean():.0%}"
+                for k in (1, 2, 3)]
+            out.append(f"| {col} | {per} | {a:.3f} [{lo:.3f}, {hi:.3f}] | " + " | ".join(share) + " |")
+    out.append("\nFundamental thirds at the last quarter-end (value low = dearest): P(good) (n)\n")
+    out.append("| period | value low | mid | high | quality low | mid | high |\n|---|---|---|---|---|---|---|")
+    for per in ("discovery", "test"):
+        x = _period(e, per).filter(pl.col("good").is_not_null())
+        cells = []
+        for c in ("t_value", "t_quality"):
+            for b in range(3):
+                y = x.filter(pl.col(c) == b)["good"].to_numpy()
+                cells.append(f"{y.mean():.0%} ({len(y)})" if len(y) else "-")
+        out.append(f"| {per} | " + " | ".join(cells) + " |")
+    out.append("\n### 3. After the reaction (+2..+61), by result and pre-drift third: mean excess [90%]; "
+               "an edge needs > 1.2% with the interval above it in both periods\n")
+    out.append("| result | drift third | discovery | test |\n|---|---|---|---|")
+    passes = []
+    for kind, cond in (("good", pl.col("good") == True), ("bad", pl.col("good") == False),  # noqa: E712
+                       ("neutral", pl.col("good").is_null())):
+        for k, w in ((1, "fell before"), (2, "middle"), (3, "rose before")):
+            cells, ok = [], True
+            for per in ("discovery", "test"):
+                x = _period(e, per).filter(cond & (pl.col("pre_20_third") == k) & pl.col("post_60").is_not_null())
+                if x.height < 30:
+                    cells.append(f"n={x.height}")
+                    ok = False
+                    continue
+                m, lo, hi = ci(x["post_60"].to_numpy(), x["date"].to_list())
+                cells.append(f"{pct(m)} [{pct(lo)}, {pct(hi)}] n={x.height}")
+                ok = ok and lo > g.COST
+            out.append(f"| {kind} | {w} | " + " | ".join(cells) + " |")
+            if ok:
+                passes.append(f"{kind} / {w}")
+    out.append(f"\nCells clearing the cost in both periods: {', '.join(passes) if passes else 'none'}.\n")
+    e.write_parquet(OUT / "anticipation.parquet")
+    return out
+
+
 def main(argv: list[str]) -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    studies = {"audit": audit, "reversals": reversals, "valuation": valuation, "earnings": earnings}
-    names = argv[1:] or list(studies)
+    studies = {"audit": audit, "reversals": reversals, "valuation": valuation, "earnings": earnings,
+               "transitions": transitions, "anticipation": anticipation}
+    names = argv[1:] or ["audit", "reversals", "valuation", "earnings"]
     for n in names:
         text = "\n".join(studies[n]())
         (OUT / f"{n}.md").write_text(text + "\n", encoding="utf-8")

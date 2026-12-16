@@ -21,6 +21,7 @@ from warehouse.corporate_actions import (
     collect_corporate_actions,
     collect_eodhd_actions,
     documented_actions_path,
+    eodhd_actions_path,
     load_documented_actions,
     rights_factor,
     screen_discontinuities,
@@ -311,3 +312,23 @@ def test_an_announced_action_waits_for_its_ex_session(tmp_path: Path) -> None:
     build_adjusted_prices(w)
     adj = pl.read_parquet(w.gold / "adjusted_prices" / "adjusted_prices.parquet")
     assert set(adj["adjustment_factor"]) == {1.0}
+
+
+class _NotHeld(Exception):
+    not_found = True
+
+
+def test_a_symbol_eodhd_does_not_hold_is_recorded_once_and_stays_unchecked(tmp_path: Path) -> None:
+    _, _, raw, _ = comi_world()
+    w = wh_with_prices(tmp_path, COMI, raw)
+    _yahoo_covers_nothing(w)
+
+    def missing(ticker: str) -> list[tuple[date, float]]:
+        raise _NotHeld("404")
+
+    out = collect_eodhd_actions(w, [(COMI, "COMI")], load=missing)
+    assert out["not_covered"] == [COMI] and out["failed"] == {}
+    assert pl.read_parquet(eodhd_actions_path(w))["kind"].to_list() == ["not_covered"]
+    build_adjusted_prices(w)
+    adj = pl.read_parquet(w.gold / "adjusted_prices" / "adjusted_prices.parquet")
+    assert not adj["actions_checked"].any(), "no calendar was read: it must not count as checked"

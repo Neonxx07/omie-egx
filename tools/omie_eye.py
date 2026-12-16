@@ -303,6 +303,7 @@ def _eodhd_actions() -> str:
         build_adjusted_prices(w)
     line = (f"EODHD split calendars added for {len(out['fetched'])} stocks "
             f"({out['consistent']} events confirmed by EGX prices, {out['inconsistent']} not, so not applied)")
+    line += f"; not held by EODHD (recorded, still unchecked): {len(out['not_covered'])}" if out["not_covered"] else ""
     return line + (f"; failed: {len(out['failed'])}" if out["failed"] else "")
 
 
@@ -380,6 +381,41 @@ def _undervalued(held: set[str]) -> list[str]:
             out.append(f"  your {r.ticker}: rank {k} of {len(rows)} (P/E {r.pe:.1f}"
                        + ("" if r.sector_median_pe is None else f", sector median {r.sector_median_pe:.1f}") + ")")
     return out
+
+
+#: seconds per nightly step, written beside the brief (egx_data/eye/timings_<date>.json): measured, not guessed
+_LAPS: list[tuple[str, float]] = []
+_LAST = [0.0]
+
+
+RECORDS = ("paper", "journal", "reference", "scoreboard")  # written once, cannot be rebuilt from sources
+
+
+def snapshot(root: Path, day: object) -> str:
+    """Compress the irreplaceable records to ``root/backups/records_<day>.tar.gz`` and read it back to
+    prove it opens. Nothing is ever removed. Same disk: guards against a bad write, not disk loss."""
+    import tarfile
+
+    dest = root / "backups"
+    dest.mkdir(parents=True, exist_ok=True)
+    out = dest / f"records_{day}.tar.gz"
+    tmp = out.with_suffix(".part")
+    with tarfile.open(tmp, "w:gz") as tar:
+        for name in RECORDS:
+            if (root / name).exists():
+                tar.add(root / name, arcname=name)
+    with tarfile.open(tmp, "r:gz") as tar:
+        files = sum(1 for m in tar.getmembers() if m.isfile())
+    tmp.replace(out)
+    return f"records snapshot: {files} files, {out.stat().st_size // 1024} KB ({out.name})"
+
+
+def _lap(name: str) -> None:
+    import time
+
+    now = time.monotonic()
+    _LAPS.append((name, round(now - _LAST[0], 1)))
+    _LAST[0] = now
 
 
 def _guarded(step, name: str) -> str:  # type: ignore[no-untyped-def]
@@ -528,26 +564,42 @@ def main() -> None:
     from warehouse.layout import Warehouse
     from warehouse.staging import import_staged
 
+    _lap("start")
     import_staged(Warehouse(root=ROOT))
+    _lap("import staged")
     index = _guarded(_index, "EGX30 index history")
+    _lap("EGX30 index history")
     eod = _guarded(_eod, "end-of-day prices")
+    _lap("end-of-day prices")
     forward = _guarded(_forward, "forward journal")
+    _lap("forward journal")
     cards = _guarded(_cards, "cards")
+    _lap("cards")
     disclosures, note = _news() if args.news else ([], "")
+    _lap("news")
     results = _guarded(_results_history, "EGX results archive")
+    _lap("EGX results archive")
     listing = _guarded(_listing_archive, "EGX listing archive")
+    _lap("EGX listing archive")
     tables = _guarded(_d4_d5_tables, "D4/D5 tables")
+    _lap("D4/D5 tables")
     egx_history = _guarded(_egx_history, "EGX history")
+    _lap("EGX history")
     calendars = _guarded(_eodhd_actions, "EODHD split calendars")
+    _lap("EODHD split calendars")
     fundamentals = _guarded(_fundamentals_feed, "EGX fundamentals feed")
+    _lap("EGX fundamentals feed")
     history = _history()
+    _lap("EODHD history")
     brief = build_brief(ROOT, disclosures=disclosures)
+    _lap("build brief")
     brief.notes += [x for x in (index, eod, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
     try:
         held = {h.ticker for h in brief.portfolio.holdings} if brief.portfolio else set()
         brief.notes += _undervalued(held)
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"undervaluation screen failed: {type(exc).__name__}: {str(exc)[:80]}")
+    _lap("undervaluation screen")
     try:
         import sys
 
@@ -557,27 +609,43 @@ def main() -> None:
         brief.notes += paper_update(ROOT)
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"paper portfolio failed: {type(exc).__name__}: {str(exc)[:80]}")
+    _lap("paper portfolios")
     try:
         from omie_s23_forward import update as s23_update
 
         brief.notes += s23_update()
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"S23 forward journal failed: {type(exc).__name__}: {str(exc)[:80]}")
+    _lap("S23 forward journal")
     try:
         from omie_scoreboard import save_scoreboard
 
         brief.notes += save_scoreboard(ROOT)
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"scoreboard failed: {type(exc).__name__}: {str(exc)[:80]}")
+    _lap("scoreboard")
     brief.notes += _cross_check()
+    _lap("cross check")
     try:
         brief.notes += _action_watch()
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"corporate-action watch failed: {type(exc).__name__}: {str(exc)[:80]}")
+    _lap("corporate-action watch")
+    try:
+        brief.notes.append(snapshot(ROOT, brief.as_of))
+    except Exception as exc:  # noqa: BLE001
+        brief.notes.append(f"RECORDS SNAPSHOT FAILED: {type(exc).__name__}: {str(exc)[:80]}")
+    _lap("records snapshot")
     text = render(brief)
     out = ROOT / "eye" / f"brief_{brief.as_of}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
+    _lap("render and save")
+    import json
+
+    (out.parent / f"timings_{brief.as_of}.json").write_text(
+        json.dumps({"total_seconds": round(sum(x for _, x in _LAPS[1:]), 1), "steps": _LAPS[1:]}, indent=1),
+        encoding="utf-8")
     print(text)
     print(f"(saved privately: {out})")
     if args.notify:

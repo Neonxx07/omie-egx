@@ -51,6 +51,10 @@ module = ["tvDatafeed.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
+# A test past 120 s prints every thread's stack (the slowest takes about 9 s). Added 2026-12-08 after
+# an intermittent hang in the whole-suite run under load (tests/test_mubasher_load_quarterly.py,
+# 100%+ CPU, not reproduced in 3 clean runs): the next one leaves a trace instead of spinning.
+faulthandler_timeout = 120
 # "tests" rather than "tests/leakage": the repo-level suite now also holds
 # the UI architecture guard and the page smoke test, and a guard that CI
 # does not collect is not a guard.
