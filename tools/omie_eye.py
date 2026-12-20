@@ -394,7 +394,7 @@ def _undervalued(held: set[str]) -> list[str]:
     return out
 
 
-#: seconds per nightly step, written beside the brief (egx_data/eye/timings_<date>.json): measured, not guessed
+#: seconds per nightly step, written beside the brief (egx_data/eye/timings_<run date>.json): measured, not guessed
 _LAPS: list[tuple[str, float]] = []
 _LAST = [0.0]
 
@@ -576,8 +576,15 @@ def main() -> None:
     from warehouse.staging import import_staged
 
     _lap("start")
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # launchd runs this via runpy: tools/ is not on the path
     import_staged(Warehouse(root=ROOT))
     _lap("import staged")
+    from omie_macro_refresh import refresh as macro_refresh
+
+    macro = _guarded(macro_refresh, "macro refresh")  # weekly; first, before anything reads omie_egx.duckdb
+    _lap("macro refresh")
     index = _guarded(_index, "EGX30 index history")
     _lap("EGX30 index history")
     eod = _guarded(_eod, "end-of-day prices")
@@ -604,7 +611,7 @@ def main() -> None:
     _lap("EODHD history")
     brief = build_brief(ROOT, disclosures=disclosures)
     _lap("build brief")
-    brief.notes += [x for x in (index, eod, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
+    brief.notes += [x for x in (macro, index, eod, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
     try:
         held = {h.ticker for h in brief.portfolio.holdings} if brief.portfolio else set()
         brief.notes += _undervalued(held)
@@ -655,7 +662,7 @@ def main() -> None:
         brief.notes.append(f"insider trades table or S25 failed: {type(exc).__name__}: {str(exc)[:80]}")
     _lap("insider trades")
     try:
-        brief.notes.append(snapshot(ROOT, brief.as_of))
+        brief.notes.append(snapshot(ROOT, date.today()))  # run date: a weekend run must not replace Thursday's copy
     except Exception as exc:  # noqa: BLE001
         brief.notes.append(f"RECORDS SNAPSHOT FAILED: {type(exc).__name__}: {str(exc)[:80]}")
     _lap("records snapshot")
@@ -666,7 +673,7 @@ def main() -> None:
     _lap("render and save")
     import json
 
-    (out.parent / f"timings_{brief.as_of}.json").write_text(
+    (out.parent / f"timings_{date.today()}.json").write_text(
         json.dumps({"total_seconds": round(sum(x for _, x in _LAPS[1:]), 1), "steps": _LAPS[1:]}, indent=1),
         encoding="utf-8")
     print(text)

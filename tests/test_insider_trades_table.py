@@ -39,23 +39,40 @@ def _archive(root: Path) -> Path:
     return root
 
 
-def test_missing_pdfs_are_recorded_once_and_a_server_failure_stops_the_night(tmp_path: Path) -> None:
+def test_a_404_is_retried_once_last_and_a_server_failure_stops_the_night(tmp_path: Path) -> None:
     root = _archive(tmp_path)
     asked: list[str] = []
+    log = root / "silver" / "insider_trades" / "pdf_bulletins.jsonl"
 
     def fetch(url: str) -> tuple[int | None, bytes, str]:
-        asked.append(url)
+        asked.append(url[-11:])
         return (404, b"", "HTTP 404") if url.endswith("901_101.pdf") else (503, b"", "HTTP 503")
 
     read, left, reason = fetch_pdfs(root, fetch, max_requests=5)
-    assert asked == ["https://www.egx.com.eg/downloads/Bulletins/901_101.pdf",   # newest first
-                     "https://www.egx.com.eg/downloads/Bulletins/900_101.pdf"]
-    assert (read, "503" in reason) == (2, True)
-    log = root / "silver" / "insider_trades" / "pdf_bulletins.jsonl"
-    assert [json.loads(x)["code"] for x in log.read_text().splitlines()] == [3]   # the 503 is not recorded
+    assert asked == ["901_101.pdf", "900_101.pdf"] and "503" in reason       # newest first; the 503 stops
+    assert [json.loads(x)["status"] for x in log.read_text().splitlines()] == ["missing"]   # the 503 is not recorded
     asked.clear()
     fetch_pdfs(root, fetch, max_requests=5)
-    assert asked == ["https://www.egx.com.eg/downloads/Bulletins/900_101.pdf"]   # the 404 is not asked again
+    assert asked == ["900_101.pdf"]                                            # untried first; it fails again
+    asked.clear()
+    fetch_pdfs(root, lambda url: (asked.append(url[-11:]) or (404, b"", "HTTP 404")), max_requests=5)  # type: ignore[func-returns-value]
+    assert asked == ["900_101.pdf", "901_101.pdf"]                             # the 404 is retried last
+    assert [json.loads(x)["status"] for x in log.read_text().splitlines()][-2:] == ["missing", "gone"]  # 900 first 404, 901 second
+    asked.clear()
+    fetch_pdfs(root, lambda url: (asked.append(url[-11:]) or (404, b"", "HTTP 404")), max_requests=5)  # type: ignore[func-returns-value]
+    assert asked == ["900_101.pdf"]                                            # 901 is final; 900 gets its retry
+    assert fetch_pdfs(root, fetch, max_requests=5)[:2] == (0, 0)               # both final now: nothing left
+
+
+def test_a_bulletin_read_without_its_text_is_read_again(tmp_path: Path) -> None:
+    root = _archive(tmp_path)
+    log = root / "silver" / "insider_trades" / "pdf_bulletins.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(json.dumps({"code": 3, "status": "read", "rows": []}) + "\n"
+                   + json.dumps({"code": 2, "status": "read", "rows": [], "text": "x"}) + "\n")
+    asked: list[str] = []
+    fetch_pdfs(root, lambda url: (asked.append(url[-11:]) or (503, b"", "HTTP 503")), max_requests=5)  # type: ignore[func-returns-value]
+    assert asked == ["901_101.pdf"]
 
 
 def test_the_table_merges_inline_and_pdf_rows_and_leaves_dual_listings_unmatched(tmp_path: Path) -> None:

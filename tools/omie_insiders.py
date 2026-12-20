@@ -95,16 +95,28 @@ def pdf_fetcher(ledger: Any) -> Callable[[str], tuple[int | None, bytes, str]]:
     return get
 
 
+def _queue(root: Path) -> list[dict]:  # type: ignore[type-arg]
+    """Bulletins to read next, newest first. A record without its text (read before 2026-12-20, when the parser
+    missed wordings) is read again; a 404 is retried once, after every untried bulletin, and is final only then."""
+    records = _done(root / "silver" / "insider_trades" / "pdf_bulletins.jsonl")
+    with_pdf = [b for b in _bulletins(_rows(root / "raw" / "bff" / "egx")) if b["pdf"]]
+    untried = [b for b in with_pdf if b["code"] not in records
+               or (records[b["code"]]["status"] in ("read", "no_rows") and "text" not in records[b["code"]])]
+    retry = [b for b in with_pdf if b["code"] in records and records[b["code"]]["status"] == "missing"]
+    newest = sorted(untried, key=lambda b: b["published"], reverse=True)
+    return newest + sorted(retry, key=lambda b: b["published"], reverse=True)
+
+
 def fetch_pdfs(root: Path, fetch_bytes, *, max_requests: int, room=lambda: True) -> tuple[int, int, str]:  # type: ignore[no-untyped-def]
-    """Read up to ``max_requests`` bulletin PDFs not yet held, newest first. Returns (read, left, stop reason).
-    A 404 or a PDF with no readable trade is recorded once; a server or network failure stops the night."""
+    """Read up to ``max_requests`` bulletin PDFs from the queue. Returns (read, left, stop reason).
+    The PDF stays in memory; its extracted text is kept so a better parser can re-read it without a request.
+    A server or network failure stops the night."""
     import pypdfium2  # type: ignore[import-untyped]
 
     log = root / "silver" / "insider_trades" / "pdf_bulletins.jsonl"
     log.parent.mkdir(parents=True, exist_ok=True)
-    held = _done(log)
-    todo = sorted((b for b in _bulletins(_rows(root / "raw" / "bff" / "egx")) if b["pdf"] and b["code"] not in held),
-                  key=lambda b: b["published"], reverse=True)
+    records = _done(log)
+    todo = _queue(root)
     read, reason = 0, ""
     for b in todo:
         if read >= max_requests or not room():
@@ -112,7 +124,8 @@ def fetch_pdfs(root: Path, fetch_bytes, *, max_requests: int, room=lambda: True)
         status, body, detail = fetch_bytes(b["pdf"])
         read += 1
         if status == 404:
-            rec = {"code": b["code"], "status": "missing", "rows": []}
+            again = b["code"] in records and records[b["code"]]["status"] == "missing"
+            rec = {"code": b["code"], "status": "gone" if again else "missing", "rows": []}
         elif status != 200 or not body.startswith(b"%PDF"):
             reason = f"bulletin {b['code']}: {detail or f'HTTP {status}, not a PDF'}; stopped"
             break
@@ -123,16 +136,15 @@ def fetch_pdfs(root: Path, fetch_bytes, *, max_requests: int, room=lambda: True)
             finally:
                 doc.close()
             rows = pdf_trades(text)
-            rec = {"code": b["code"], "status": "read" if rows else "no_rows", "rows": rows}
+            rec = {"code": b["code"], "status": "read" if rows else "no_rows", "rows": rows, "text": text}
         with log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return read, len(todo) - read, reason
 
 
 def pending_pdfs(root: Path) -> int:
-    """Bulletin PDFs not yet held (the S25 trigger)."""
-    held = _done(root / "silver" / "insider_trades" / "pdf_bulletins.jsonl")
-    return sum(1 for b in _bulletins(_rows(root / "raw" / "bff" / "egx")) if b["pdf"] and b["code"] not in held)
+    """Bulletin PDFs still to read, including 404s not yet retried (the S25 trigger)."""
+    return len(_queue(root))
 
 
 def build(raw: Path = RAW) -> pl.DataFrame:
@@ -142,8 +154,9 @@ def build(raw: Path = RAW) -> pl.DataFrame:
     trades = []
     for b in _bulletins(rows):
         parsed = [(t, "inline") for t in inline_trades(b["content"])]
-        if b["code"] in pdf:
-            parsed += [(t, "pdf") for t in pdf[b["code"]]["rows"]]
+        if b["code"] in pdf:  # the kept text is re-parsed, so a parser fix reaches every bulletin already read
+            rec = pdf[b["code"]]
+            parsed += [(t, "pdf") for t in (pdf_trades(rec["text"]) if "text" in rec else rec["rows"])]
         for n, (t, source) in enumerate(parsed):
             trades.append({"code": b["code"], "line": n, "session": b["session"], "published": b["published"],
                            "isin": names.get(normalize_name(t["company"])), **t, "source": source})

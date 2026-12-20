@@ -50,3 +50,21 @@ def test_a_buying_start_needs_a_quiet_90_days_and_buying_at_least_selling() -> N
             ("B", d(2020, 3, 1), 0, 900),     # sells only: never an event
             ("B", d(2020, 3, 2), 5, 5)]       # equal: start
     assert buying_starts(rows) == [("A", d(2020, 1, 1)), ("A", d(2020, 12, 1)), ("B", d(2020, 3, 2))]
+
+
+def test_the_pdf_form_reads_every_printed_variant_without_swallowing_rows() -> None:
+    text = ("Company Name Position Transa Volume Alpha Pharma related parties of insider buy 10 "
+            "Beta Hotels main sharholder sell 82,732 Beta Hotels main shareholder buy 5 "
+            "Gamma Housing ESOP Sell 5247541 Delta Bank insider sold 3731 "
+            "Epsilon Fund related parties of main shareholder buy 500000 Zeta Co major shareholder bought 7 "
+            "Trading of Insiders, Major Shareholders & Their Related Parties on Listed Companies: Trading Session 15/12/2026")
+    rows = pdf_trades(text)
+    assert [(r["company"], r["role"], r["side"], r["shares"]) for r in rows] == [
+        ("Alpha Pharma", "related", "buy", 10),
+        ("Beta Hotels", "major_holder", "sell", 82732),
+        ("Beta Hotels", "major_holder", "buy", 5),
+        ("Gamma Housing", "employee_scheme", "sell", 5247541),
+        ("Delta Bank", "insider", "sell", 3731),
+        ("Epsilon Fund", "related", "buy", 500000),
+        ("Zeta Co", "major_holder", "buy", 7),
+    ]

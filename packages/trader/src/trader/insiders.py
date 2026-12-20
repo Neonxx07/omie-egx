@@ -26,9 +26,10 @@ _TAGS = re.compile(r"<[^>]+>")
 _FIELD = re.compile(r"(Company Name|Position|Type of Transaction|Volume)\s*:\s*([^\n]*)", re.I)
 _NUMBER = re.compile(r"^[\d,]+$")
 #: The PDF form's positions, longest first so "related parties for insider" is not read as "insider".
+_HOLDER = r"(?:main|major)\s+sh\w*holder"
 _PDF_ROW = re.compile(
-    r"(?P<company>.+?)\s+(?P<position>related parties for\s+(?:insider|major shareholder)|major shareholder|insider)"
-    r"\s+(?P<side>buy|sell)\s+(?P<shares>[\d,]+)", re.I | re.S)
+    r"(?P<company>.+?)\s+(?P<position>related parties (?:for|of)\s+(?:insider|" + _HOLDER + r")|" + _HOLDER
+    + r"|insider|ESOP)\s+(?P<side>buy|bought|sell|sold)\s+(?P<shares>[\d,]+)", re.I | re.S)
 
 
 def side(text: str) -> str | None:
@@ -42,7 +43,7 @@ def role(position: str) -> str:
     p = " ".join(position.lower().split())
     if p.startswith(("related", "relat")):
         return "related"
-    if any(w in p for w in ("employee", "reward", "motivation", "stimulation", "incentive")):
+    if any(w in p for w in ("employee", "reward", "motivation", "stimulation", "incentive", "esop")):
         return "employee_scheme"
     if any(w in p for w in ("holder", "contributor")):
         return "major_holder"
@@ -72,10 +73,11 @@ def inline_trades(content: str) -> list[dict[str, Any]]:
 def pdf_trades(text: str) -> list[dict[str, Any]]:
     """Trades in the text of a bulletin's English PDF (2020 on form); header and title lines removed."""
     t = " ".join((text or "").split())
-    t = re.sub(r"Company Name Position Transaction Volume", " ", t, flags=re.I)
+    t = re.sub(r"Company Name\s+Position\s+Trans\w*\s+Volume", " ", t, flags=re.I)
     t = re.sub(r"Trading of Insiders, Major Shareholders.*?Trading Session\s*\d{1,2}/\d{1,2}/\d{4}", " ", t, flags=re.I)
     return [{"company": m["company"].strip(), "position": m["position"], "role": role(m["position"]),
-             "side": m["side"].lower(), "shares": int(m["shares"].replace(",", ""))}
+             "side": "buy" if m["side"].lower() in ("buy", "bought") else "sell",
+             "shares": int(m["shares"].replace(",", ""))}
             for m in _PDF_ROW.finditer(t)]
 
 

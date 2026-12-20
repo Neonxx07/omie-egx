@@ -97,3 +97,21 @@ Batch `s25_v1`: 1 hypothesis, 2 tests (h = 20, 60). Ledger total before this run
   become events.
 * Starts overlap with the 2020 COVID crash and the 2022–2024 devaluations. The same-date market
   comparison removes the market move, not company-specific news.
+
+## Addendum 1 (2026-12-20, still before any outcome)
+
+A data fix, not a change of rule. The PDF parser (`trader.insiders.pdf_trades`) missed wordings EGX
+also prints:
+* "related parties **of**";
+* "main sh(a)reholder";
+* "ESOP";
+* "sold" and "bought".
+
+A row in one of those wordings was swallowed into the next row's company name, so its trade was lost
+and that company stayed unmatched. The fix reads every wording found in the first 25 bulletins, and
+a test covers them. ESOP counts as an employee scheme and stays excluded, like the other schemes.
+
+From now on each bulletin's extracted text is kept, so a later parser fix reaches every bulletin
+already read. The 25 bulletins read before the fix are queued to be read again. A 404 is retried
+once, after every untried bulletin, and only then becomes final. Event definition, entry,
+outcomes, pass rule and trigger are unchanged.
