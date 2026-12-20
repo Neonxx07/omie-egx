@@ -226,8 +226,8 @@ def _risk_free(root: Path, settings: OwnerSettings) -> Callable[[date], float]:
     return rate
 
 
-#: Weekly 3-month (91-day) T-bill auction yields, recorded by hand from CBE's results (CBE's site refuses
-#: automated reads). They carry the T-bill benchmark after the IMF monthly series ends (August 2025): the
+#: Weekly 3-month (91-day) T-bill auction yields from CBE's results: recorded by hand to 2026-11-03, appended
+#: since by tools/omie_tbill_refresh.py from Afronomics' free CSV (CBE's site refuses automated reads). They carry the T-bill benchmark after the IMF monthly series ends (August 2025): the
 #: deposit rate understated it by about five points (25.0% at the 2026-11-03 auction vs a 20% deposit rate).
 TBILL_FILE = Path("reference") / "tbill_91d.csv"
 

@@ -585,6 +585,10 @@ def main() -> None:
 
     macro = _guarded(macro_refresh, "macro refresh")  # weekly; first, before anything reads omie_egx.duckdb
     _lap("macro refresh")
+    from omie_tbill_refresh import refresh as tbill_refresh
+
+    tbills = _guarded(tbill_refresh, "T-bill refresh")  # before the forward journal and cards read the T-bill file
+    _lap("T-bill refresh")
     index = _guarded(_index, "EGX30 index history")
     _lap("EGX30 index history")
     eod = _guarded(_eod, "end-of-day prices")
@@ -611,7 +615,7 @@ def main() -> None:
     _lap("EODHD history")
     brief = build_brief(ROOT, disclosures=disclosures)
     _lap("build brief")
-    brief.notes += [x for x in (macro, index, eod, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
+    brief.notes += [x for x in (macro, tbills, index, eod, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
     try:
         held = {h.ticker for h in brief.portfolio.holdings} if brief.portfolio else set()
         brief.notes += _undervalued(held)
