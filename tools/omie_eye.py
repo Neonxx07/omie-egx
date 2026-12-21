@@ -449,6 +449,16 @@ def _notify(brief, path: Path) -> None:  # type: ignore[no-untyped-def]
     subprocess.run(["osascript", "-e", script], check=False, timeout=20)
 
 
+def _universe() -> str:
+    """Rebuild the securities tables (sectors, index memberships incl. EGX's Shariah index) from the
+    market-watch snapshots already held: no request, about a second; it had last been run by hand."""
+    from warehouse.layout import Warehouse
+    from warehouse.universe import build_universe
+
+    r = build_universe(Warehouse(root=ROOT))
+    return "" if r.observations else "securities tables: no market-watch snapshot held"
+
+
 def _eod() -> str:
     """D1 (ADR 0057): load the day's market-watch into the whole-market price table."""
     import contextlib
@@ -593,6 +603,8 @@ def main() -> None:
     _lap("EGX30 index history")
     eod = _guarded(_eod, "end-of-day prices")
     _lap("end-of-day prices")
+    universe = _guarded(_universe, "securities tables")
+    _lap("securities tables")
     forward = _guarded(_forward, "forward journal")
     _lap("forward journal")
     cards = _guarded(_cards, "cards")
@@ -615,7 +627,7 @@ def main() -> None:
     _lap("EODHD history")
     brief = build_brief(ROOT, disclosures=disclosures)
     _lap("build brief")
-    brief.notes += [x for x in (macro, tbills, index, eod, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
+    brief.notes += [x for x in (macro, tbills, index, eod, universe, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
     try:
         held = {h.ticker for h in brief.portfolio.holdings} if brief.portfolio else set()
         brief.notes += _undervalued(held)

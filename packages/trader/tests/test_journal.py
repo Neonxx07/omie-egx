@@ -146,3 +146,18 @@ def test_the_trend_rule_predicts_for_every_window() -> None:
     assert {p.family for p in preds} == {"regime:100d", "regime:150d", "regime:200d", "regime:250d"}
     assert all(0 <= p.p <= 1 and 0 <= p.base <= 1 and p.data_date == days[-1] for p in preds)
     assert {p.direction for p in preds if p.family == "regime:100d"} == {-1}  # below its 100-day average: cash
+
+
+@pytest.mark.parametrize("later", [[1.0, 1.0], [1000.0, 0.01, 500.0]])
+def test_prices_after_the_window_never_change_a_score(tmp_path, later: list[float]) -> None:
+    """No look-ahead in scoring (idea from Vibe-Trading's thesis reviews): the outcome uses only
+    prices up to the horizon's end, so any later prices give the same result."""
+    window = [10.0, 10.5, 9.8, 10.2, 10.9, 11.0]
+    a, b = _journal(tmp_path / "a"), _journal(tmp_path / "b")
+    for j in (a, b):
+        j.path.parent.mkdir(parents=True, exist_ok=True)
+        j.record([_pred()])
+    [exact] = a.score(_series(window), lambda d: 0.05)
+    [extended] = b.score(_series(window + later), lambda d: 0.05)
+    assert (exact.outcome_date, exact.exit, exact.result, exact.hit) == \
+        (extended.outcome_date, extended.exit, extended.result, extended.hit)

@@ -30,6 +30,7 @@ from trader.filed_earnings import filed_earnings, pe_check  # noqa: E402
 from trader.holdings import HOLDINGS_FILE  # noqa: E402
 from trader.journal import JOURNAL_FILE, Journal  # noqa: E402
 from trader.value import value_screen  # noqa: E402
+from trader.sharia import sharia_line  # noqa: E402
 
 ROOT = Path("egx_data")
 RESULTS_SHOWN = 6          # annual results
@@ -87,6 +88,32 @@ def _v2_view(isin: str | None) -> list[str]:
         [f"  ⚑ v2: {x}" for x in r.flags]
 
 
+INSIDER_DAYS = 90
+
+
+def _facts(isin: str) -> list[str]:
+    """Facts that are not signals (ADR 0054): EGX's Shariah index flag and recent insider trades."""
+    from datetime import date, timedelta
+
+    out: list[str] = []
+    obs = ROOT / "silver" / "securities" / "observations.parquet"
+    if obs.exists():
+        out.append(sharia_line(pl.read_parquet(obs), isin, date.today()))
+    trades = ROOT / "silver" / "insider_trades" / "insider_trades.parquet"
+    if trades.exists():
+        since = date.today() - timedelta(days=INSIDER_DAYS)
+        t = pl.read_parquet(trades).filter((pl.col("isin") == isin) & (pl.col("session") >= since))
+        if t.height:
+            parts = (t.group_by(["role", "side"]).agg(pl.col("shares").sum(), pl.len())
+                     .sort(["role", "side"]).iter_rows(named=True))
+            out.append(f"Insider trades, last {INSIDER_DAYS} days (EGX section-7 bulletins; no names or prices): "
+                       + "; ".join(f"{r['role']} {r['side']} {r['shares']:,.0f} shares in {r['len']} trades"
+                                   for r in parts))
+        else:
+            out.append(f"Insider trades: none in EGX's bulletins held for the last {INSIDER_DAYS} days")
+    return out
+
+
 def dossier(ticker: str) -> list[str]:
     ticker = ticker.upper().removesuffix(".CA")
     market = {s.ticker: s for s in load_market(ROOT)}
@@ -141,6 +168,9 @@ def dossier(ticker: str) -> list[str]:
                            f"{a['scope'] or ''} net profit {a['net_profit']:,.0f}{before}; {a['audit_status'] or ''}")
         else:
             out.append("Results announcements: none held yet (the archive backfill is still running)")
+
+    if isin:
+        out += _facts(isin)
 
     holdings = ROOT / HOLDINGS_FILE
     if holdings.exists():

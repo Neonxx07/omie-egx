@@ -81,6 +81,8 @@ uv run python tools/omie_demo.py      # one shareable HTML page of tonight's run
 
 ## Contributing
 
+Start with [`CONTRIBUTING.md`](CONTRIBUTING.md) (setup, layout, rules) and
+[`docs/design/agents.md`](docs/design/agents.md) (how agents are built).
 Issues and pull requests are welcome, in English or Arabic. Contributions are
 made under the Developer Certificate of Origin ([`GOVERNANCE.md`](GOVERNANCE.md) §3).
 Never commit market data, credentials or anyone's holdings.

@@ -126,3 +126,33 @@ that confirms or excludes EGX.
 This is the second finding blocked on a free registration; `FRED_API_KEY` is
 the other, and it blocks the gold model's first real output. Both are
 minutes of work and neither has been done.
+
+## 7. Addendum 2026-12-21: `HKUDS/Vibe-Trading` ("Your Personal Trading Agent")
+
+| | |
+|---|---|
+| repo | `HKUDS/Vibe-Trading` (PyPI `vibe-trading-ai`, latest v0.1.21, 2026-12-19) |
+| licence | **MIT**, verified from `api.github.com` 2026-12-21 |
+| stars / last push | 41,230 / 2026-12-20 |
+| licence gate | PASS |
+| EGX coverage | **none**: 25 price sources for A-shares, Hong Kong, US, crypto, futures, India, Taiwan, Europe/Japan listings; the README never mentions Egypt or EGX |
+| **verdict** | **Not adopted as a dependency or agent** (section 5 still applies: it backtests and emits trades, and can place live broker orders within a "mandate") |
+
+Read from the README (not run). Four design ideas match problems OMIE already
+has and are worth borrowing as ideas, built in OMIE's own code if wanted:
+
+1. **Shadow account**: import the owner's broker trade journal and replay the
+   same period under a fixed rule, showing what the habits cost. Fits the
+   owner's broker holdings (`egx_data/reference/holdings.json`) without any
+   broker connection.
+2. **Theses reviewed at 1, 3 and 6 months using only prices up to each review
+   date**: the same discipline as the prediction journal (ADR 0049); a check
+   that our journal scoring never reads a later price.
+3. **Data source printed on every result card**: OMIE cards should name the
+   source of each figure (EGX market-watch, EODHD, ESTHMR, statements).
+4. **Walk-forward folds exported with their parameters**: comparable to
+   `packages/inference`, which goes further (Deflated Sharpe, PBO, t > 3.0).
+
+Not borrowed: its multi-agent "Desk teams", live broker trading, LLM-written
+strategy code and its alpha zoo (478 alphas; its README says the NIFTY 100
+benchmark uses current members, which introduces survivorship bias).
