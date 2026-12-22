@@ -23,7 +23,7 @@ uv run mypy               # strict; must say "no issues found"
 | `docs/adr/` | every design decision and why |
 | `docs/research/` | pre-registered studies and their results, failures included |
 
-Good first areas: a new fixed check in an agent (see `docs/design/agents.md` §3), a
+Good first areas: a new fixed check in an agent (see `docs/design/agents.md` §4), a
 parser test for an EGX wording we do not read yet, or a documentation fix.
 
 ## Rules a pull request must keep

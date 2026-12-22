@@ -477,6 +477,11 @@ Cards use OMIE's own data only (ESTHMR is never an input, ADR 0053). No model se
       levels. Macro = the market-rule line (C8). Whale waits: no insider table yet, the disclosure
       archive is still downloading, and rule 2 keeps insider notices forward-only.)
       2026-12-16: insider data built: `silver/insider_trades` (`trader.insiders`, `tools/omie_insiders.py`).
+      2026-12-22: Movement agent built (`trader.agents.movement`, `tools/omie_agent_movement.py`):
+      nightly, after the news step, the last 5 sessions' 10 biggest moves (≥ EGP 1m traded) are
+      explained by `trader.intel.explain` and kept as findings (tier direct / indirect / none;
+      mechanical moves skipped). Cards now run after it and show a move as an "Also:" line for 7 days.
+      First run: 48 moves, 10 with a company disclosure before the close, 1 market or sector, 37 none.
       2017-04..2020-04 comes from the bulletins' own text (5,594 trades, 97% matched to an ISIN). The
       2020-on English PDFs are read in memory, newest first, from the nightly disclosure share of 8
       (about 1,860 left); the disclosure archive resumes after them. Next: a pre-registered

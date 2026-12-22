@@ -40,9 +40,13 @@ def test_reasons_give_movement_then_the_latest_finding_per_check_known_by_the_se
     from omie_cards import reasons
     day = date(2026, 11, 26)
     today = pl.DataFrame({"isin": ["A"], "trend": ["above"], "stretch": ["within"], "volume": ["spike"]})
-    findings = pl.DataFrame({"isin": ["A", "A", "A"], "check": ["turn", "turn", "late"],
-                             "claim": ["Old", "New", "Future"],
-                             "known_at": [date(2026, 3, 1), date(2026, 4, 1), date(2026, 12, 1)]})
-    assert reasons(today, findings, day) == {"A": [
-        "Movement: price above its 200-day average; trading at least 3x its usual value.",
-        "New (known 2026-04-01)."]}
+    findings = pl.DataFrame({"isin": ["A", "A", "A", "A", "B"],
+                             "agent": ["fundamentals", "fundamentals", "fundamentals", "movement", "movement"],
+                             "check": ["turn", "turn", "late", "big_move", "big_move"],
+                             "claim": ["Old", "New", "Future", "Moved last week", "Moved yesterday"],
+                             "known_at": [date(2026, 3, 1), date(2026, 4, 1), date(2026, 12, 1),
+                                          date(2026, 11, 18), date(2026, 11, 25)]})
+    assert reasons(today, findings, day) == {   # a move older than MOVE_DAYS is not a reason
+        "A": ["Movement: price above its 200-day average; trading at least 3x its usual value.",
+              "New (known 2026-04-01)."],
+        "B": ["Moved yesterday (known 2026-11-25)."]}

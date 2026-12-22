@@ -60,6 +60,7 @@ MOVES = {("trend", "above"): "price above its 200-day average", ("trend", "below
          ("stretch", "low"): "more than 15% below its 50-day average",
          ("volume", "spike"): "trading at least 3x its usual value"}
 FINDING_DAYS = 400                # a fundamentals finding older than this is not today's reason
+MOVE_DAYS = 7                     # a big move older than this is not today's reason
 
 
 def reasons(today: pl.DataFrame, findings: pl.DataFrame, session: date) -> dict[str, list[str]]:
@@ -70,7 +71,9 @@ def reasons(today: pl.DataFrame, findings: pl.DataFrame, session: date) -> dict[
         if moves:
             out.setdefault(str(row["isin"]), []).append("Movement: " + "; ".join(moves) + ".")
     recent = (findings.filter((pl.col("known_at") <= session)
-                              & (pl.col("known_at") > session - timedelta(days=FINDING_DAYS)))
+                              & (pl.col("known_at") > session - timedelta(days=FINDING_DAYS))
+                              & ((pl.col("agent") != "movement")
+                                 | (pl.col("known_at") > session - timedelta(days=MOVE_DAYS))))
               .sort("known_at").unique(["isin", "check"], keep="last").sort("isin", "known_at"))
     for isin, claim, known in recent.select("isin", "claim", "known_at").iter_rows():
         out.setdefault(str(isin), []).append(f"{str(claim).rstrip('.')} (known {known}).")

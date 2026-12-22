@@ -459,6 +459,13 @@ def _universe() -> str:
     return "" if r.observations else "securities tables: no market-watch snapshot held"
 
 
+def _movement() -> str:
+    """The Movement agent: the last sessions' biggest moves explained and kept as findings (no request)."""
+    from omie_agent_movement import run
+
+    return run(ROOT)
+
+
 def _eod() -> str:
     """D1 (ADR 0057): load the day's market-watch into the whole-market price table."""
     import contextlib
@@ -607,10 +614,12 @@ def main() -> None:
     _lap("securities tables")
     forward = _guarded(_forward, "forward journal")
     _lap("forward journal")
-    cards = _guarded(_cards, "cards")
-    _lap("cards")
     disclosures, note = _news() if args.news else ([], "")
     _lap("news")
+    movement = _guarded(_movement, "movement agent")  # after the news step, so today's disclosures count
+    _lap("movement agent")
+    cards = _guarded(_cards, "cards")  # after the movement agent: tonight's moves reach tonight's cards
+    _lap("cards")
     results = _guarded(_results_history, "EGX results archive")
     _lap("EGX results archive")
     listing = _guarded(_listing_archive, "EGX listing archive")
@@ -627,7 +636,7 @@ def main() -> None:
     _lap("EODHD history")
     brief = build_brief(ROOT, disclosures=disclosures)
     _lap("build brief")
-    brief.notes += [x for x in (macro, tbills, index, eod, universe, forward, cards, note, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
+    brief.notes += [x for x in (macro, tbills, index, eod, universe, forward, cards, note, movement, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
     try:
         held = {h.ticker for h in brief.portfolio.holdings} if brief.portfolio else set()
         brief.notes += _undervalued(held)

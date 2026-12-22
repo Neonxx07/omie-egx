@@ -38,7 +38,16 @@ The full review is §7 of `docs/research/2026-08-29-multi-agent-trading-framewor
 | Multi-agent "desk teams", LLM-written strategy code, live broker trading | **reject**: ADR 0050 §7 and this doc's §1 | — |
 | 25 price sources | **reject**: none covers EGX | — |
 
-## 3. Adding an agent (the checklist a pull request is reviewed against)
+## 3. The agents being built (roadmap C9)
+
+| agent | state |
+|---|---|
+| Movement | **built 2026-12-22**: nightly findings for each session's biggest moves; shown on cards for 7 days |
+| Whale | insider table nightly; findings wait for the S25 study (insider notices stay forward-only) |
+| Macro | the market-rule line on cards (C8); findings from CPI, rates and T-bills next |
+| Fundamentals | built; to move into the nightly run |
+
+## 4. Adding an agent (the checklist a pull request is reviewed against)
 
 1. Library code in `packages/<pkg>/src/<pkg>/`, pure where possible: tables in, findings
    or lines out. No network request inside library code.

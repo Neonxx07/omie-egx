@@ -118,10 +118,15 @@ def render(e: Explanation) -> list[str]:
     return out
 
 
+def top_moves(d: Data, day: date, n: int) -> list[tuple[str, float]]:
+    """The ``n`` biggest moves into ``day`` among stocks that traded at least ``MIN_VALUE``."""
+    value = {i: s[day][0] * s[day][1] for i, s in d.panel.items() if day in s}
+    return [(i, r) for i, r in movers(d.panel, day, n=4 * n) if value.get(i, 0) >= MIN_VALUE][:n]
+
+
 def cmd_movers(d: Data, day: date | None, n: int) -> None:
     day = day or d.sessions()[-1]
-    value = {i: s[day][0] * s[day][1] for i, s in d.panel.items() if day in s}
-    top = [(i, r) for i, r in movers(d.panel, day, n=4 * n) if value.get(i, 0) >= MIN_VALUE][:n]
+    top = top_moves(d, day, n)
     print(f"Biggest moves on {day} (traded at least EGP {MIN_VALUE / 1e6:.0f}m), each explained by fixed rules:\n")
     explained = [d.explain(isin, day) for isin, _ in top]
     for phrase, tickers in themes(explained):
