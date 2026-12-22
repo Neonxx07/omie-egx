@@ -486,6 +486,9 @@ Cards use OMIE's own data only (ESTHMR is never an input, ADR 0053). No model se
       the macro and T-bill refreshes, monthly facts as findings with `known_at` = publication date
       (`knowledge_date`), comparisons read as known that day. No thresholds, no signal. 3,489 facts;
       latest: inflation 12.7% (Oct 2026), real 3-month T-bill yield +12.4 points.
+      2026-12-22: Fundamentals agent moved into the nightly run (before the cards). Its last manual run
+      (2026-11-14 12:47) predated that evening's statements reload, so 44 findings for companies added by
+      the reload had never been written; the first nightly-style run added them (757 findings in all).
       2017-04..2020-04 comes from the bulletins' own text (5,594 trades, 97% matched to an ISIN). The
       2020-on English PDFs are read in memory, newest first, from the nightly disclosure share of 8
       (about 1,860 left); the disclosure archive resumes after them. Next: a pre-registered

@@ -19,23 +19,21 @@ from trader.agents.fundamentals import fundamental_findings
 from trader.findings import write_findings
 
 ROOT = Path("egx_data")
-STATEMENTS = ROOT / "silver" / "mubasher_statements"
 
 
-def _statements() -> pl.DataFrame:
-    """Every statements file held, combined; an empty frame when none is there."""
-    paths = sorted(STATEMENTS.glob("*.parquet"))
-    if not paths:
-        return pl.DataFrame()
-    return pl.concat([pl.read_parquet(path) for path in paths], how="diagonal")
+def run(root: Path = ROOT) -> str:
+    """Run the fixed checks over the statements held and keep them as findings; one line for the brief."""
+    paths = sorted((root / "silver" / "mubasher_statements").glob("*.parquet"))
+    statements = pl.concat([pl.read_parquet(p) for p in paths], how="diagonal") if paths else pl.DataFrame()
+    findings = fundamental_findings(statements)
+    counts = write_findings(root, findings, now=datetime.now())
+    checks = ", ".join(f"{c} {n}" for c, n in sorted(Counter(f.check for f in findings).items()))
+    return (f"fundamentals agent: {len(findings)} findings ({checks}); "
+            f"{counts['added']} added, {counts['updated']} updated")
 
 
 def main() -> None:
-    findings = fundamental_findings(_statements())
-    counts = write_findings(ROOT, findings, now=datetime.now())
-    print(f"Findings: {counts['added']} added, {counts['updated']} updated.")
-    for check, count in sorted(Counter(f.check for f in findings).items()):
-        print(f"  {check}: {count}")
+    print(run())
 
 
 if __name__ == "__main__":

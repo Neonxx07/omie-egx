@@ -29,7 +29,7 @@ CATALOG: tuple[AgentEntry, ...] = (
                "egx_data/journal (prediction journal)", "on demand"),
     AgentEntry("fundamentals", "Fixed checks over annual statements (cash below profit, negative equity, "
                "profit turns, balance-sheet gaps)", "packages/trader/src/trader/agents/fundamentals.py",
-               "tools/omie_agent_fundamentals.py", "egx_data/silver/findings", "on demand"),
+               "tools/omie_agent_fundamentals.py", "egx_data/silver/findings", "nightly"),
     AgentEntry("movement", "Each session's 10 biggest moves explained: company disclosure before the close, "
                "market or sector, or nothing held", "packages/trader/src/trader/agents/movement.py",
                "tools/omie_agent_movement.py", "egx_data/silver/findings", "nightly"),

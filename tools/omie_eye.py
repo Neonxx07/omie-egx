@@ -466,6 +466,13 @@ def _macro_agent() -> str:
     return run(ROOT)
 
 
+def _fundamentals_agent() -> str:
+    """The Fundamentals agent: fixed checks over the annual statements held, kept as findings (no request)."""
+    from omie_agent_fundamentals import run
+
+    return run(ROOT)
+
+
 def _movement() -> str:
     """The Movement agent: the last sessions' biggest moves explained and kept as findings (no request)."""
     from omie_agent_movement import run
@@ -627,6 +634,8 @@ def main() -> None:
     _lap("news")
     movement = _guarded(_movement, "movement agent")  # after the news step, so today's disclosures count
     _lap("movement agent")
+    fundamentals_facts = _guarded(_fundamentals_agent, "fundamentals agent")  # before cards, which read its findings
+    _lap("fundamentals agent")
     cards = _guarded(_cards, "cards")  # after the movement agent: tonight's moves reach tonight's cards
     _lap("cards")
     results = _guarded(_results_history, "EGX results archive")
@@ -645,7 +654,7 @@ def main() -> None:
     _lap("EODHD history")
     brief = build_brief(ROOT, disclosures=disclosures)
     _lap("build brief")
-    brief.notes += [x for x in (macro, tbills, macro_facts, index, eod, universe, forward, cards, note, movement, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
+    brief.notes += [x for x in (macro, tbills, macro_facts, index, eod, universe, forward, cards, note, movement, fundamentals_facts, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
     try:
         held = {h.ticker for h in brief.portfolio.holdings} if brief.portfolio else set()
         brief.notes += _undervalued(held)

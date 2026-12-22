@@ -45,7 +45,7 @@ The full review is §7 of `docs/research/2026-08-29-multi-agent-trading-framewor
 | Movement | **built 2026-12-22**: nightly findings for each session's biggest moves; shown on cards for 7 days |
 | Whale | insider table nightly; findings wait for the S25 study (insider notices stay forward-only) |
 | Macro | **built 2026-12-22**: monthly facts (inflation, real T-bill yield, reserves, pound, Brent, wheat, gold) dated by publication; in the brief and the advisor's notes |
-| Fundamentals | built; to move into the nightly run |
+| Fundamentals | nightly since 2026-12-22, after the Movement agent and before the cards |
 
 ## 4. Adding an agent (the checklist a pull request is reviewed against)
 
