@@ -74,7 +74,17 @@ def _bulletins(rows: list[dict]) -> list[dict]:  # type: ignore[type-arg]
 def _done(path: Path) -> dict[int, dict]:  # type: ignore[type-arg]
     if not path.exists():
         return {}
-    return {d["code"]: d for d in map(json.loads, path.read_text(encoding="utf-8").splitlines()) if d}
+    out: dict[int, dict] = {}  # type: ignore[type-arg]
+    for d in map(json.loads, path.read_text(encoding="utf-8").splitlines()):
+        if not d:
+            continue
+        before = out.get(d["code"])
+        # A failed re-read (404) never replaces rows already read; it only ends the re-read.
+        if before is not None and before["status"] in ("read", "no_rows") and d["status"] in ("missing", "gone"):
+            out[d["code"]] = {**before, "reread_failed": True}
+        else:
+            out[d["code"]] = d
+    return out
 
 
 def pdf_fetcher(ledger: Any) -> Callable[[str], tuple[int | None, bytes, str]]:
@@ -101,7 +111,8 @@ def _queue(root: Path) -> list[dict]:  # type: ignore[type-arg]
     records = _done(root / "silver" / "insider_trades" / "pdf_bulletins.jsonl")
     with_pdf = [b for b in _bulletins(_rows(root / "raw" / "bff" / "egx")) if b["pdf"]]
     untried = [b for b in with_pdf if b["code"] not in records
-               or (records[b["code"]]["status"] in ("read", "no_rows") and "text" not in records[b["code"]])]
+               or (records[b["code"]]["status"] in ("read", "no_rows") and "text" not in records[b["code"]]
+                   and not records[b["code"]].get("reread_failed"))]
     retry = [b for b in with_pdf if b["code"] in records and records[b["code"]]["status"] == "missing"]
     newest = sorted(untried, key=lambda b: b["published"], reverse=True)
     return newest + sorted(retry, key=lambda b: b["published"], reverse=True)

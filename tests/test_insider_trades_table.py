@@ -75,6 +75,22 @@ def test_a_bulletin_read_without_its_text_is_read_again(tmp_path: Path) -> None:
     assert asked == ["901_101.pdf"]
 
 
+def test_a_failed_re_read_keeps_the_rows_already_read_and_is_not_asked_again(tmp_path: Path) -> None:
+    root = _archive(tmp_path)
+    log = root / "silver" / "insider_trades" / "pdf_bulletins.jsonl"
+    log.parent.mkdir(parents=True)
+    row = {"company": "EXAMPLE MILLS", "position": "insider", "role": "insider", "side": "buy", "shares": 7}
+    log.write_text(json.dumps({"code": 2, "status": "read", "rows": [row]}) + "\n"
+                   + json.dumps({"code": 3, "status": "read", "rows": [], "text": "x"}) + "\n")
+    asked: list[str] = []
+    fetch_pdfs(root, lambda url: (asked.append(url[-11:]) or (404, b"", "HTTP 404")), max_requests=5)  # type: ignore[func-returns-value]
+    assert asked == ["900_101.pdf"]                                            # the re-read is tried once
+    assert [r["shares"] for r in build(root / "raw" / "bff" / "egx").filter(source="pdf").iter_rows(named=True)] == [7]
+    asked.clear()
+    fetch_pdfs(root, lambda url: (asked.append(url[-11:]) or (404, b"", "HTTP 404")), max_requests=5)  # type: ignore[func-returns-value]
+    assert asked == []                                                         # and never again
+
+
 def test_the_table_merges_inline_and_pdf_rows_and_leaves_dual_listings_unmatched(tmp_path: Path) -> None:
     root = _archive(tmp_path)
     log = root / "silver" / "insider_trades" / "pdf_bulletins.jsonl"
