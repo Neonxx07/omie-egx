@@ -459,6 +459,13 @@ def _universe() -> str:
     return "" if r.observations else "securities tables: no market-watch snapshot held"
 
 
+def _macro_agent() -> str:
+    """The Macro agent: monthly macro facts as findings, dated by publication (no request)."""
+    from omie_agent_macro import run
+
+    return run(ROOT)
+
+
 def _movement() -> str:
     """The Movement agent: the last sessions' biggest moves explained and kept as findings (no request)."""
     from omie_agent_movement import run
@@ -606,6 +613,8 @@ def main() -> None:
 
     tbills = _guarded(tbill_refresh, "T-bill refresh")  # before the forward journal and cards read the T-bill file
     _lap("T-bill refresh")
+    macro_facts = _guarded(_macro_agent, "macro agent")  # after both refreshes, so it reads the newest figures
+    _lap("macro agent")
     index = _guarded(_index, "EGX30 index history")
     _lap("EGX30 index history")
     eod = _guarded(_eod, "end-of-day prices")
@@ -636,7 +645,7 @@ def main() -> None:
     _lap("EODHD history")
     brief = build_brief(ROOT, disclosures=disclosures)
     _lap("build brief")
-    brief.notes += [x for x in (macro, tbills, index, eod, universe, forward, cards, note, movement, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
+    brief.notes += [x for x in (macro, tbills, macro_facts, index, eod, universe, forward, cards, note, movement, results, listing, tables, egx_history, calendars, fundamentals, history) if x]
     try:
         held = {h.ticker for h in brief.portfolio.holdings} if brief.portfolio else set()
         brief.notes += _undervalued(held)

@@ -482,6 +482,10 @@ Cards use OMIE's own data only (ESTHMR is never an input, ADR 0053). No model se
       explained by `trader.intel.explain` and kept as findings (tier direct / indirect / none;
       mechanical moves skipped). Cards now run after it and show a move as an "Also:" line for 7 days.
       First run: 48 moves, 10 with a company disclosure before the close, 1 market or sector, 37 none.
+      2026-12-22: Macro agent built (`trader.agents.macro`, `tools/omie_agent_macro.py`): nightly after
+      the macro and T-bill refreshes, monthly facts as findings with `known_at` = publication date
+      (`knowledge_date`), comparisons read as known that day. No thresholds, no signal. 3,489 facts;
+      latest: inflation 12.7% (Oct 2026), real 3-month T-bill yield +12.4 points.
       2017-04..2020-04 comes from the bulletins' own text (5,594 trades, 97% matched to an ISIN). The
       2020-on English PDFs are read in memory, newest first, from the nightly disclosure share of 8
       (about 1,860 left); the disclosure archive resumes after them. Next: a pre-registered

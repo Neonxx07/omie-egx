@@ -31,6 +31,7 @@ from trader.holdings import HOLDINGS_FILE  # noqa: E402
 from trader.journal import JOURNAL_FILE, Journal  # noqa: E402
 from trader.value import value_screen  # noqa: E402
 from trader.sharia import sharia_line  # noqa: E402
+from trader.findings import read_findings  # noqa: E402
 
 ROOT = Path("egx_data")
 RESULTS_SHOWN = 6          # annual results
@@ -99,6 +100,10 @@ def _facts(isin: str) -> list[str]:
     obs = ROOT / "silver" / "securities" / "observations.parquet"
     if obs.exists():
         out.append(sharia_line(pl.read_parquet(obs), isin, date.today()))
+    macro = (read_findings(ROOT, as_of=date.today()).filter(agent="macro").sort("known_at")
+             .unique("check", keep="last"))
+    claims = dict(macro.select("check", "claim").iter_rows())
+    out += [f"Macro (latest public): {claims[k]}" for k in ("inflation", "real_tbill_yield") if k in claims]
     trades = ROOT / "silver" / "insider_trades" / "insider_trades.parquet"
     if trades.exists():
         since = date.today() - timedelta(days=INSIDER_DAYS)
